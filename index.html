@@ -460,6 +460,29 @@ Responda só com JSON: {"atividade":null,"data":null,"campos":{},"pendencias":[]
   const r = await sample.json(prompt, {modelTier: 'default'});
   return r && typeof r === 'object' ? r : null;
 }
+async function aiMerge(existing, addition) {
+  if (!sample) return (existing ? existing.trim() + '\n\n' : '') + tidy(addition);
+  const r = await sample(`Você edita o registro diário de um RTA (Relatório Técnico de Atendimento) de implantação de sistemas hospitalares MV.
+Registro atual do dia:
+"""${String(existing || '').replace(/"""/g, '')}"""
+
+Informações ditadas para ACRESCENTAR (transcrição de voz, pode ter erros):
+"""${String(addition).replace(/"""/g, '')}"""
+
+Devolva o registro completo do dia com as novas informações incorporadas no ponto que fizer mais sentido, em português formal, no estilo de relatório técnico (impessoal, pretérito, frases completas, sem marcas de fala, termos técnicos bem escritos). Mantenha todo o conteúdo atual, sem inventar nada. Um parágrafo, ou dois se os assuntos forem bem distintos. Responda só com o texto final, sem aspas nem comentários.`, {modelTier: 'default'});
+  return String(r && r.text || '').trim() || ((existing ? existing.trim() + '\n\n' : '') + tidy(addition));
+}
+async function aiEdit(existing, instruction) {
+  const r = await sample(`Você edita o registro diário de um RTA (Relatório Técnico de Atendimento) de implantação de sistemas hospitalares MV.
+Registro atual do dia:
+"""${String(existing || '').replace(/"""/g, '')}"""
+
+Pedido de correção (transcrição de voz, pode ter erros):
+"""${String(instruction).replace(/"""/g, '')}"""
+
+Aplique a correção pedida e devolva o registro completo, em português formal no estilo de relatório técnico. Não mude o que não foi pedido e não invente nada. Responda só com o texto final, sem aspas nem comentários.`, {modelTier: 'default'});
+  return String(r && r.text || '').trim();
+}
 async function aiImprove(text) {
   if (!sample) return tidy(text);
   const r = await sample(`Reescreva o texto abaixo em português formal, no estilo de relatório técnico de consultoria de implantação de sistemas hospitalares MV: impessoal, frases completas, pretérito, sem marcas de fala, sem repetições e com termos técnicos bem escritos. Não invente fatos e não omita informações. Responda só com o texto reescrito, sem aspas nem comentários.\n\n"""${String(text).replace(/"""/g, '')}"""`, {modelTier: 'default'});
@@ -521,6 +544,23 @@ function parseLocal(text) {
   if (/\b(mud\w*|troc\w*|alter\w*|ativ\w*|volt\w*|us[ae]r?|selecion\w*|registr\w*\s+no)\b.*\bprojeto\b/.test(n) && n.split(' ').length <= 14) return {intent: 'trocar', ref: afterProjeto(text)};
   return null;
 }
+const DAYREF = '(?:hoje|ontem|anteontem|(?:o\\s+)?dia\\s+\\d{1,2}(?:\\s*\\/\\s*\\d{1,2}(?:\\s*\\/\\s*\\d{2,4})?)?(?:\\s+de\\s+[a-zç]+)?|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?)';
+// "Adicionar as seguintes informações (ao dia 12): ..." / "Corrigir o registro de ontem: ..."
+function parseDayCmd(text) {
+  const t = String(text || '').trim();
+  const add = new RegExp('^(?:por\\s+favor\\s*,?\\s*)?(?:adicionar|adicione|adiciona|acrescentar|acrescente|acrescenta|complementar|complemente|complementa|incluir|inclua)\\b', 'i');
+  const fix = new RegExp('^(?:por\\s+favor\\s*,?\\s*)?(?:corrigir|corrija|corrige|editar|edite|edita|alterar|altere|altera|ajustar|ajuste|ajusta|mudar|mude|muda)\\b', 'i');
+  const kind = add.test(t) ? 'adicionar' : fix.test(t) ? 'corrigir' : null;
+  if (!kind) return null;
+  // cabeçalho: até "informações"/"seguinte(s)"/":"/referência de dia
+  const head = new RegExp('^(?:por\\s+favor\\s*,?\\s*)?\\S+\\s+(?:(?:as|a|os|o|mais|estas|essas)\\s+)*(?:seguintes?\\s+)?(?:informa\\S*|dados|itens|observa\\S*|textos?|registros?|atividades?)?\\s*(?:seguintes?\\s+)?(?:(?:no|ao|na|do|da|de|para\\s+o|em)\\s+)?(?:(?:registro|texto|relato)\\s+)?(?:(?:do|de|no|ao|da)\\s+)?(' + DAYREF + ')?\\s*(?:(?:as|com\\s+as)\\s+seguintes\\s+informa\\S*)?\\s*[:,\\-–]?\\s*', 'i');
+  const m = head.exec(t);
+  const hd = m ? m[0] : '', n = strip(hd);
+  const looks = /informa|seguinte|registro|texto|relato|dado|observa/.test(n) || !!(m && m[1]) || /:/.test(hd);
+  if (!looks) return null;
+  const date = m && m[1] ? localDate(m[1].replace(/^o\s+/i, '')) : null;
+  return {intent: kind, date, content: t.slice(hd.length).trim(), full: t};
+}
 function afterProjeto(text) {
   const m = /\bprojeto\b\s*(?:chamado|de\s+nome|com\s+o\s+nome(?:\s+de)?)?\s*[:\-]?\s*(.+)$/i.exec(text);
   return m ? cleanName(m[1]) : '';
@@ -549,6 +589,28 @@ async function execute(text, viaVoice) {
     setTimeout(() => wizard(p.id, true), 50);
     return {kind: 'ok', text: `Vamos finalizar ${pName(p)}. ${missing(p).length ? `Faltam ${missing(p).length} campos do RTA; abri as perguntas.` : 'Todos os campos estão preenchidos.'}`};
   }
+  // adicionar / corrigir informações num dia já registrado
+  const dc = cur ? parseDayCmd(text) : null;
+  if (dc) {
+    const ds = daysOf(cur.id);
+    let day = dc.date ? ds.find(d => d.date === dc.date) : ds[ds.length - 1];
+    if (dc.intent === 'corrigir') {
+      if (!day) return {kind: 'err', text: dc.date ? `Não há registro em ${fmtDY(dc.date)} em ${pName(cur)}.` : `Ainda não há dias registrados em ${pName(cur)}.`};
+      if (!sample) { setTimeout(() => daySheet(day.id), 50); return {kind: 'ok', text: `Abri o registro de ${fmtDay(day.date)} para você corrigir.`}; }
+      let nt = '';
+      try { nt = await aiEdit(day.text, dc.full); } catch (e) {}
+      if (!nt) return {kind: 'err', text: 'Não consegui aplicar a correção agora. Toque em "Editar texto" na aba Dias.'};
+      snapshot(); day.text = nt; day.raw = (day.raw ? day.raw + '\n\n' : '') + '[correção] ' + dc.full; day.updatedAt = Date.now();
+      return {kind: 'ok', undoable: true, text: `Registro de ${fmtDay(day.date)} corrigido:\n`, formal: nt, dayId: day.id};
+    }
+    if (!dc.content) return {kind: 'err', text: 'Diga o que acrescentar depois do comando. Exemplo: "Adicionar as seguintes informações ao dia 12: também foi feito o treinamento da equipe da noite."'};
+    const date = dc.date || (day ? day.date : todayISO());
+    if (!day) { snapshot(); const rec = saveActivity(cur, date, sample ? await aiImprove(dc.content).catch(() => tidy(dc.content)) : tidy(dc.content), dc.content); return {kind: 'ok', undoable: true, text: `Não havia registro em ${fmtDay(date)}; criei um novo:\n`, formal: rec.d.text, dayId: rec.d.id}; }
+    let nt;
+    try { nt = await aiMerge(day.text, dc.content); } catch (e) { nt = day.text.trim() + '\n\n' + tidy(dc.content); }
+    snapshot(); day.text = nt; day.raw = (day.raw ? day.raw + '\n\n' : '') + dc.content; day.updatedAt = Date.now();
+    return {kind: 'ok', undoable: true, text: `Informações acrescentadas ao registro de ${fmtDay(day.date)}:\n`, formal: nt, dayId: day.id};
+  }
   // ditado: atividade do dia e/ou campos do RTA
   if (!cur) return {kind: 'err', text: 'Primeiro diga em qual projeto registrar. Exemplo: "criar registro de atividades do projeto APP Assistencial Menino Jesus".'};
   const askK = S.ask && S.ask.projectId === cur.id ? S.ask.k : null;
@@ -576,7 +638,7 @@ async function execute(text, viaVoice) {
   if (changed.length) lines.push('RTA atualizado: ' + changed.join(', ') + '.');
   if (aiFailed) lines.push('(Não consegui falar com o Claude agora; guardei o texto como você ditou. Depois use "Melhorar texto" na aba Dias.)');
   else if (!sample && formal) lines.push('(Sem o Claude disponível aqui, guardei o texto com ajustes simples. Abra pelo claude.ai para a melhoria formal.)');
-  const res = {kind: 'ok', undoable: true, text: lines.join('\n'), formal: rec ? formal : null, dayId: rec ? rec.d.id : null};
+  const res = {kind: 'ok', undoable: true, text: lines.join('\n'), formal: rec ? rec.d.text : null, dayId: rec ? rec.d.id : null};
   // sugere o próximo campo que falta
   const miss = missing(cur);
   if (!S.ask && miss.length) {
@@ -622,7 +684,7 @@ function renderLog() {
     const time = new Date(x.at).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
     let btns = '';
     if (acts) btns += acts.map((a, i) => `<button type="button" class="btn ${a.primary ? 'pri' : ''}" data-act="${esc(x.id)}" data-i="${i}">${esc(a.label)}</button>`).join('');
-    if (x.dayId && S.days.some(d => d.id === x.dayId)) btns += `<button type="button" class="btn ghost" data-edit-day="${esc(x.dayId)}">Editar texto</button>`;
+    if (x.dayId && S.days.some(d => d.id === x.dayId)) btns += `<button type="button" class="btn ghost" data-add-day="${esc(x.dayId)}">Adicionar informações</button><button type="button" class="btn ghost" data-edit-day="${esc(x.dayId)}">Editar texto</button>`;
     if (x.undo && x.id === lastUndoId && undoStack.length) btns += `<button type="button" class="btn ghost" data-undo="${esc(x.id)}">Desfazer</button>`;
     const body = esc(x.a).replace(/\n/g, '<br>');
     return `<div class="ex"><div class="q">${esc(x.q)}</div><div class="a ${x.kind === 'err' ? 'err' : ''}">${x.formal ? body.replace(/<br>/, `<span class="formal">${esc(x.formal)}</span>`) : body}${btns ? `<div class="acts">${btns}</div>` : ''}</div><span class="when">${esc(time)}</span></div>`;
@@ -630,6 +692,7 @@ function renderLog() {
 }
 $('#log').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.addDay) { addSheet(b.dataset.addDay); return; }
   if (b.dataset.editDay) { daySheet(b.dataset.editDay); return; }
   if (b.dataset.undo) { const x = S.log.find(l => l.id === b.dataset.undo); if (undo()) { if (x) x.undo = false; S.log.push({id: uid(), at: Date.now(), q: 'Desfazer', a: 'Desfeito. Voltei ao estado anterior.', kind: 'ok'}); persist(); render(); } return; }
   const id = b.dataset.act; const acts = pending.get(id); if (!acts) return;
@@ -672,6 +735,8 @@ const EXAMPLES = [
   'o cliente é a Casa de Menino Jesus de Praga, código 3013, em Porto Alegre, RS',
   'ficou pendente o cliente configurar os demais dispositivos',
   'trocar para o projeto …',
+  'Adicionar as seguintes informações ao dia 12: também foi feito o treinamento da equipe da noite',
+  'Corrigir o registro de ontem: o setor era a UTI adulto, não a UTI neonatal',
   'finalizar projeto',
   'gerar PDF'
 ];
@@ -723,10 +788,10 @@ function renderDays() {
   if (!p) { $('#dayList').innerHTML = `<div class="empty"><b>Nenhum projeto ainda</b>Crie um projeto na aba Registrar.</div>`; $('#dayCount').textContent = ''; return; }
   const ds = daysOf(p.id);
   $('#dayCount').textContent = ds.length + (ds.length === 1 ? ' dia' : ' dias');
-  $('#dayList').innerHTML = ds.length ? ds.map(d => { const dt = parseISO(d.date); return `<div class="day"><div class="dt"><b class="num">${pad(dt.getDate())}</b><span>${MN[dt.getMonth()].slice(0, 3)} ${dt.getFullYear()}</span><br><span>${WD[dt.getDay()].slice(0, 3)}</span></div><div class="body"><p>${esc(d.text)}</p><div class="acts"><button type="button" class="btn" data-edit-day="${esc(d.id)}">Editar</button></div></div></div>`; }).join('')
+  $('#dayList').innerHTML = ds.length ? ds.map(d => { const dt = parseISO(d.date); return `<div class="day"><div class="dt"><b class="num">${pad(dt.getDate())}</b><span>${MN[dt.getMonth()].slice(0, 3)} ${dt.getFullYear()}</span><br><span>${WD[dt.getDay()].slice(0, 3)}</span></div><div class="body"><p>${esc(d.text)}</p><div class="acts"><button type="button" class="btn" data-add-day="${esc(d.id)}">Adicionar informações</button><button type="button" class="btn" data-edit-day="${esc(d.id)}">Editar</button></div></div></div>`; }).join('')
     : `<div class="empty"><b>Nenhum dia registrado</b>Na aba Registrar, com este projeto ativo, fale o que fez no dia.</div>`;
 }
-$('#dayList').addEventListener('click', e => { const b = e.target.closest('[data-edit-day]'); if (b) daySheet(b.dataset.editDay); });
+$('#dayList').addEventListener('click', e => { const a = e.target.closest('[data-add-day]'); if (a) { addSheet(a.dataset.addDay); return; } const b = e.target.closest('[data-edit-day]'); if (b) daySheet(b.dataset.editDay); });
 $('#dayAdd').onclick = () => { const p = curSel(); if (p) daySheet(null, p.id); };
 
 /* ---- aba RTA ---- */
@@ -1077,6 +1142,26 @@ function daySheet(did, pidNew) {
       persist(); closeSheet(); toast('Dia salvo');
     };
     const del = sh.querySelector('#dDel'); if (del) armDelete(del, () => { snapshot(); S.days = S.days.filter(x => x !== d); persist(); closeSheet(); toast('Dia excluído'); });
+  });
+}
+function addSheet(did) {
+  const d = S.days.find(x => x.id === did); if (!d) return;
+  openSheet(`<h3>Adicionar informações</h3><div class="small muted">${esc(fmtDay(d.date))} · ${esc(pName(proj(d.projectId)))}</div>
+    <p class="small" style="margin:0;white-space:pre-wrap;max-height:30vh;overflow:auto;border-left:3px solid var(--line);padding-left:10px">${esc(d.text)}</p>
+    <div class="field"><label for="aTxt">O que acrescentar</label><textarea id="aTxt" rows="5" placeholder="Fale ou escreva o que faltou registrar neste dia"></textarea></div>
+    <div class="btn-row"><button type="button" class="btn" id="aMic" ${dict ? '' : 'hidden'}>${micSvg} Falar</button></div>
+    <p class="small muted" id="aMsg" style="margin:0">${sample ? 'O Claude junta ao texto do dia em linguagem formal.' : ''}</p>
+    <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="aOk">Adicionar</button></div>`, sh => {
+    const ta = sh.querySelector('#aTxt');
+    sh.querySelector('#aMic').onclick = () => micInto(ta, sh.querySelector('#aMic'));
+    sh.querySelector('#aOk').onclick = async ev => {
+      const add = ta.value.trim(); if (!add) { toast('Escreva ou fale o que acrescentar'); return; }
+      const b = ev.currentTarget; b.disabled = true; sh.querySelector('#aMsg').textContent = 'Juntando ao registro…';
+      let nt; try { nt = await aiMerge(d.text, add); } catch (e) { nt = d.text.trim() + '\n\n' + tidy(add); }
+      snapshot(); d.text = nt; d.raw = (d.raw ? d.raw + '\n\n' : '') + add; d.updatedAt = Date.now();
+      persist(); closeSheet(); toast('Informações adicionadas');
+    };
+    setTimeout(() => ta.focus(), 60);
   });
 }
 // Perguntas dos campos que faltam (na finalização ou quando ela quiser)
