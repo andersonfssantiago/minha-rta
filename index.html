@@ -1163,7 +1163,7 @@ function addSheet(did) {
       snapshot(); d.text = nt; d.raw = (d.raw ? d.raw + '\n\n' : '') + add; d.updatedAt = Date.now();
       persist(); closeSheet(); toast('Informações adicionadas');
     };
-    setTimeout(() => ta.focus(), 60);
+    if (!dict) setTimeout(() => ta.focus(), 60);
   });
 }
 // Perguntas dos campos que faltam (na finalização ou quando ela quiser)
@@ -1194,7 +1194,7 @@ function wizard(pid, finishing) {
         queue = queue.filter((k, j) => j <= i || !filled(p, k));
         i++; toast('Salvo: ' + [...new Set(changed)].join(', ')); step();
       };
-      setTimeout(() => ta.focus(), 60);
+      if (!dict) setTimeout(() => ta.focus(), 60);
     });
   };
   const done = () => {
@@ -1259,7 +1259,7 @@ const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform
 function webSpeech() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
-  let rec = null, st = 'idle', want = false, interim = '', gotAny = false, restarts = 0, startedAt = 0, timer = null, pendingStart = null, watchdog = null, heardAt = 0;
+  let rec = null, st = 'idle', want = false, interim = '', gotAny = false, restarts = 0, startedAt = 0, timer = null, pendingStart = null, watchdog = null, heardAt = 0, nudge = null, nudges = 0;
   const hp = [], hf = [], hs = [];
   const emit = (arr, x) => arr.forEach(f => { try { f(x); } catch (e) {} });
   const set = (s, reason) => { st = s; emit(hs, reason ? {state: s, reason} : {state: s}); };
@@ -1269,7 +1269,7 @@ function webSpeech() {
   // Encerra de vez o reconhecimento atual, mesmo que o iPhone não avise o fim.
   const kill = r => { if (!r) return; r.onstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) {} };
   const finish = reason => {
-    clearTimeout(timer); clearTimeout(watchdog); want = false;
+    clearTimeout(timer); clearTimeout(watchdog); clearTimeout(nudge); want = false;
     const r = rec; rec = null; kill(r);
     flushInterim();
     if (pendingStart) { pendingStart.rej({code: 'unavailable'}); pendingStart = null; }
@@ -1280,7 +1280,12 @@ function webSpeech() {
     // No iPhone o modo contínuo trava a partir da segunda vez: lá ouvimos frase a frase e emendamos.
     r.lang = 'pt-BR'; r.interimResults = true; r.continuous = !IS_IOS; r.maxAlternatives = 1;
     let sent = 0;
-    r.onstart = () => { if (pendingStart) { pendingStart.res(); pendingStart = null; } if (st !== 'listening') set('listening'); arm(); };
+    r.onstart = () => {
+      if (pendingStart) { pendingStart.res(); pendingStart = null; } if (st !== 'listening') set('listening'); arm();
+      // No iPhone, às vezes o microfone abre mas não recebe som: reabre do zero.
+      clearTimeout(nudge);
+      if (!gotAny && nudges < 2) nudge = setTimeout(() => { if (want && !gotAny && rec === r) { nudges++; kill(r); rec = null; try { rec = begin(); rec.start(); } catch (e) { rec = null; finish(); } } }, 3500);
+    };
     r.onresult = e => {
       let int = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -1327,7 +1332,7 @@ function webSpeech() {
         clearTimeout(watchdog); clearTimeout(timer);
         const old = rec; rec = null; kill(old);
         try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
-        want = true; interim = ''; gotAny = false; restarts = 0; startedAt = Date.now(); heardAt = 0;
+        want = true; interim = ''; gotAny = false; restarts = 0; startedAt = Date.now(); heardAt = 0; nudges = 0; clearTimeout(nudge);
         pendingStart = {res, rej};
         set('starting');
         try { rec = begin(); rec.start(); }
@@ -1350,6 +1355,7 @@ function startMic() {
   if (dict.active()) { dict.stop().catch(() => {}); return; }
   micTarget = null;
   heard = cmdEl.value ? cmdEl.value + ' ' : ''; lastPartial = '';
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
   dict.start({language: 'pt-BR'}).catch(err => {
     if (err && err.code === 'not_granted') { $('#micBtn').hidden = true; $('#voiceBar').hidden = true; $('#micHint').textContent = 'Microfone não autorizado. Libere o microfone no navegador ou use o microfone do teclado.'; }
   });
@@ -1359,6 +1365,7 @@ function micInto(el, btn, onDone) {
   if (dict.active()) { dict.stop().catch(() => {}); return; }
   micTarget = {el, btn, onDone, base: el.value ? el.value.trim() + ' ' : ''};
   heard = ''; lastPartial = '';
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
   dict.start({language: 'pt-BR'}).catch(() => { micTarget = null; toast('Não consegui abrir o microfone.'); });
 }
 function setupMic() {
