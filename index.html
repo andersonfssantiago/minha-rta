@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minha RTA</title>
+<meta name="theme-color" content="#102A43">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Minha RTA">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap">
+<style>
+/* VOICE: o mesmo app de bolso do Minhas Hora$$, calmo e objetivo.
+   IDEA: um caderno de campo que vira o formulário RTA oficial no fim.
+   PICTURE: o ditado e o registro do dia, grandes, no topo da tela Registrar.
+   COLOUR and TYPE: azul-marinho, verde-petróleo e branco; Sora nos títulos, Inter no texto.
+   LAYOUT: uma coluna para celular, cartões, navegação fixa embaixo com 4 abas. */
+:root{
+  --bg:#EEF2F6; --surface:#FFFFFF; --surface-2:#F6F8FB; --line:#DCE3EB;
+  --ink:#102A43; --muted:#5B6B7F; --brand:#102A43; --brand-ink:#FFFFFF;
+  --accent:#0E7C86; --accent-soft:#DDF1F2;
+  --par:#6A4FC7; --par-soft:#ECE7FB;
+  --ok:#1F8A4C; --ok-soft:#E1F3E8; --warn:#B54708; --warn-soft:#FDEBDD; --danger:#C0352B;
+  --shadow:0 1px 2px rgba(16,42,67,.06),0 4px 14px rgba(16,42,67,.06);
+  --f-display:"Sora","Segoe UI",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:14px; --nav-h:64px; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0B1622; --surface:#122233; --surface-2:#0F1D2B; --line:#22364B;
+  --ink:#E4ECF4; --muted:#93A6BA; --brand:#0A1A2A; --brand-ink:#E4ECF4;
+  --accent:#3CC1C9; --accent-soft:#123A42; --par:#A994F5; --par-soft:#2A2350;
+  --ok:#4CC27E; --ok-soft:#123323; --warn:#F2A15A; --warn-soft:#3B2614; --danger:#F07167;
+  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0B1622; --surface:#122233; --surface-2:#0F1D2B; --line:#22364B;
+  --ink:#E4ECF4; --muted:#93A6BA; --brand:#0A1A2A; --brand-ink:#E4ECF4;
+  --accent:#3CC1C9; --accent-soft:#123A42; --par:#A994F5; --par-soft:#2A2350;
+  --ok:#4CC27E; --ok-soft:#123323; --warn:#F2A15A; --warn-soft:#3B2614; --danger:#F07167;
+  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--brand)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+.top{background:var(--brand);color:var(--brand-ink);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{padding-block:14px 16px;display:flex;align-items:center;gap:12px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;flex:none}
+.logo svg{width:20px;height:20px}
+.top h1{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.top .sub{font-size:12.5px;opacity:.72}
+.sync{margin-left:auto;font-size:11.5px;display:flex;align-items:center;gap:6px;opacity:.85;white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:#9FB3C8;display:inline-block}
+.sync.ok i{background:#4CC27E}.sync.err i{background:#F07167}
+main{padding-block:16px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom,0px))}
+section.view{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px}
+.card h2{font-size:15.5px;font-weight:600}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.eyebrow{font-size:11.5px;font-weight:600;color:var(--muted)}
+.active{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.active .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}
+.active.none .dot{background:var(--muted)}
+.active .txt{flex:1;min-width:0}
+.active b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.composer{display:flex;gap:8px;align-items:flex-end}
+.composer textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--surface-2);border-radius:12px;padding:12px 14px;min-height:50px;max-height:220px;line-height:1.4;font-size:16px}
+.composer textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.icon-btn{width:50px;height:50px;border-radius:12px;border:0;display:grid;place-items:center;flex:none}
+.icon-btn svg{width:22px;height:22px}
+.send{background:var(--accent);color:#fff}
+.mic{background:var(--surface-2);border:1px solid var(--line);color:var(--ink)}
+.mic.starting{border-color:var(--warn);color:var(--warn)}
+.mic.live{background:var(--danger);color:#fff;border-color:transparent;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(192,53,43,.45)}70%{box-shadow:0 0 0 12px rgba(192,53,43,0)}100%{box-shadow:0 0 0 0 rgba(192,53,43,0)}}
+@media (prefers-reduced-motion:reduce){.mic.live{animation:none}}
+.voicebar{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
+.vdot{width:8px;height:8px;border-radius:50%;background:var(--danger);flex:none}
+.vtext{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vtext.said{color:var(--ink);font-style:italic}
+.askbar{background:var(--par-soft);border:1px solid var(--par);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;display:flex;gap:10px;align-items:flex-start}
+.askbar .txt{flex:1}
+.askbar b{color:var(--par)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:7px 12px;font-size:13px;text-align:left;max-width:100%}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.hint{font-size:12.5px;color:var(--muted);margin-top:10px}
+.log{display:flex;flex-direction:column;gap:12px}
+.ex{display:flex;flex-direction:column;gap:6px}
+.q{align-self:flex-end;background:var(--brand);color:var(--brand-ink);padding:9px 13px;border-radius:14px 14px 4px 14px;max-width:88%;font-size:14px;overflow-wrap:anywhere}
+:root[data-theme="dark"] .q{background:#1D3A57}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .q{background:#1D3A57}}
+.a{align-self:flex-start;background:var(--surface-2);border:1px solid var(--line);padding:10px 13px;border-radius:14px 14px 14px 4px;max-width:94%;font-size:14px;overflow-wrap:anywhere}
+.a.err{border-color:var(--warn);background:var(--warn-soft)}
+.a .formal{display:block;margin-top:6px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--surface);border-radius:6px;white-space:pre-wrap}
+.a .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 13px;font-size:14px;font-weight:500;min-height:40px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger)}
+.btn.danger.armed{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn-row .btn{flex:1}
+.when{font-size:11px;color:var(--muted)}
+.empty{text-align:center;padding:22px 10px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-family:var(--f-display);font-weight:600;margin-bottom:4px}
+.plist{display:flex;flex-direction:column;gap:10px}
+.proj{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:var(--surface);text-align:left;width:100%;display:flex;flex-direction:column;gap:8px}
+.proj:hover{border-color:var(--accent)}
+.proj-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.pill.run{background:var(--accent-soft);color:var(--accent)}
+.pill.act{background:var(--ok-soft);color:var(--ok)}
+.pill.done{background:var(--surface-2);color:var(--muted)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.par{background:var(--par-soft);color:var(--par)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:600}
+.day{border-bottom:1px solid var(--line);padding:12px 0;display:flex;gap:12px}
+.day:last-child{border-bottom:0}
+.day .dt{flex:none;width:58px;text-align:center;font-family:var(--f-display)}
+.day .dt b{display:block;font-size:22px;line-height:1}
+.day .dt span{font-size:11.5px;color:var(--muted)}
+.day .body{flex:1}
+.day p{margin:0 0 8px;white-space:pre-wrap;text-align:justify}
+.day .acts{display:flex;gap:6px;flex-wrap:wrap}
+.form{display:flex;flex-direction:column;gap:12px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;font-weight:600;color:var(--muted)}
+.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:10px 12px;width:100%;font-size:16px}
+.field textarea{resize:vertical;min-height:80px;line-height:1.45}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--accent)}
+.field.miss input,.field.miss textarea{border-color:var(--warn)}
+.sec{font-family:var(--f-display);font-size:13px;font-weight:600;color:var(--accent);margin-top:6px}
+.tipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;min-height:32px}
+.check input{width:18px;height:18px}
+.rowed{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.rowed .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.rowed input{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;width:100%;font-size:15px}
+.miss-list{display:flex;flex-wrap:wrap;gap:6px}
+.progress{height:6px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent)}
+/* Pré-visualização do RTA */
+.paper-wrap{overflow-x:auto;margin:0 -16px;padding:0 16px}
+.paper{background:#fff;color:#000;width:100%;min-width:520px;padding:22px 24px;font:9.5px/1.3 Arial,Helvetica,sans-serif;border:1px solid var(--line);border-radius:6px}
+.paper .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid #808080;padding-bottom:4px;margin-bottom:14px}
+.paper .hd b{font-size:13px;color:#808080}
+.paper .hd img{height:38px}
+.paper table{width:100%;border-collapse:collapse;margin-bottom:10px;table-layout:fixed}
+.paper td,.paper th{border:.6px solid #000;padding:4px 5px;vertical-align:middle;text-align:left;font-weight:normal}
+.paper .sh{background:#BFBFBF;text-align:center;color:#00337F;font-weight:bold}
+.paper .lb{background:#BFBFBF;font-weight:bold}
+.paper .lt{background:#F2F2F2;text-align:center}
+.paper .ct{text-align:center}
+.paper .jt{text-align:justify;white-space:pre-wrap;padding:12px 5px}
+.paper .gap{height:16px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:var(--nav-h)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);text-decoration:none;font-size:11.5px;font-weight:600}
+nav.tabs a svg{width:22px;height:22px}
+nav.tabs a[aria-current="page"]{color:var(--accent)}
+.sheet-bg{position:fixed;inset:0;background:rgba(8,20,32,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:600px;border-radius:18px 18px 0 0;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.sheet h3{font-size:17px}
+.sheet .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:50;max-width:calc(100% - 32px)}
+</style></head><body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg></div>
+    <div>
+      <h1>Minha RTA</h1>
+      <div class="sub" id="todayLabel"></div>
+    </div>
+    <div class="sync" id="sync"><i></i><span>Salvo neste aparelho</span></div>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <!-- REGISTRAR -->
+  <section class="view" id="v-registrar">
+    <div class="active" id="activeBox"></div>
+    <div class="card">
+      <div class="askbar" id="askBar" hidden></div>
+      <form class="composer" id="cmdForm" autocomplete="off">
+        <textarea id="cmd" rows="1" placeholder="Ex.: criar registro de atividades do projeto APP Assistencial Menino Jesus" aria-label="Comando ou ditado"></textarea>
+        <button type="button" class="icon-btn mic" id="micBtn" aria-label="Falar" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button type="submit" class="icon-btn send" aria-label="Enviar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <div class="voicebar" id="voiceBar" hidden aria-live="polite"><span class="vdot"></span><span class="vtext" id="vText"></span><span class="small num" id="vTime"></span></div>
+      <div class="hint" id="micHint"></div>
+      <div class="chips" id="examples"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Conversa</h2><span class="small muted" id="logCount"></span></div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <!-- PROJETOS -->
+  <section class="view" id="v-projetos" hidden>
+    <div class="card">
+      <div class="card-h"><h2>Projetos</h2><span class="small muted" id="projCount"></span></div>
+      <div class="plist" id="plist"></div>
+    </div>
+    <div class="card" id="phistCard" hidden>
+      <div class="card-h"><h2>Finalizados</h2><span class="small muted" id="phistCount"></span></div>
+      <div class="plist" id="phist"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Seu nome no RTA</h2></div>
+      <div class="field"><label for="setConsultor">Consultor de projetos (preenche sozinho nos projetos novos)</label><input id="setConsultor" placeholder="Seu nome"></div>
+      <div id="keyBox" hidden style="margin-top:14px">
+        <div class="field"><label for="setKey">Chave da API do Claude (para a melhoria formal do texto no app instalado)</label><input id="setKey" type="password" autocomplete="off" placeholder="sk-ant-..."></div>
+        <p class="small muted" style="margin:6px 0 0" id="keyStatus"></p>
+      </div>
+      <p class="small muted" style="margin:12px 0 8px">Backup: copie aqui e cole em "Restaurar" em outro aparelho.</p>
+      <div class="btn-row"><button type="button" class="btn" id="bkCopy">Copiar backup</button><button type="button" class="btn" id="bkRestore">Restaurar backup</button></div>
+    </div>
+  </section>
+
+  <!-- DIAS -->
+  <section class="view" id="v-dias" hidden>
+    <div class="card">
+      <div class="card-h"><h2>Dias registrados</h2><span class="small muted" id="dayCount"></span></div>
+      <div class="chips" id="dayProj" style="margin:0 0 12px"></div>
+      <div id="dayList"></div>
+      <div class="btn-row" style="margin-top:12px"><button type="button" class="btn" id="dayAdd">Adicionar dia</button></div>
+    </div>
+  </section>
+
+  <!-- RTA -->
+  <section class="view" id="v-rta" hidden>
+    <div class="card">
+      <div class="card-h"><h2>Relatório (RTA)</h2><span class="pill" id="rtaPill"></span></div>
+      <div class="chips" id="rtaProj" style="margin:0 0 12px"></div>
+      <div id="rtaTop"></div>
+    </div>
+    <div class="card" id="rtaFormCard"><div class="form" id="rtaForm"></div></div>
+    <div class="card" id="rtaPrevCard">
+      <div class="card-h"><h2>Prévia</h2><span class="small muted">o PDF segue o mesmo modelo</span></div>
+      <div class="paper-wrap"><div class="paper" id="paper"></div></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Seções">
+  <div class="in">
+    <a href="#registrar" data-v="registrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Registrar</a>
+    <a href="#projetos" data-v="projetos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg>Projetos</a>
+    <a href="#dias" data-v="dias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Dias</a>
+    <a href="#rta" data-v="rta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>RTA</a>
+  </div>
+</nav>
+
+<div id="sheetHost"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+'use strict';
+const LOGO = 'data:image/jpeg;base64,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';
+
+/* ============ utilidades ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const todayISO = () => iso(new Date());
+const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
+const dow = s => parseISO(s).getDay();
+const WD = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const MN = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const fmtD = s => { const d = parseISO(s); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
+const fmtDY = s => s ? fmtD(s) + '/' + s.slice(0, 4) : '';
+const fmtDay = s => { const t = todayISO(); if (s === t) return 'hoje (' + fmtD(s) + ')'; if (s === addDays(t, -1)) return 'ontem (' + fmtD(s) + ')'; return WD[dow(s)] + ', ' + fmtDY(s); };
+const strip = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const clone = o => JSON.parse(JSON.stringify(o));
+const okD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 2800); }
+
+/* ============ modelo do RTA ============ */
+const TIPOS = [
+  ['Acompanhamento pós-produção', 'Atualização de Versão', 'Auditoria'],
+  ['Customização', 'Diagnóstico', 'Serviço sob demanda'],
+  ['Treinamento', 'Implantação BI/Custos', 'Implantação'],
+  ['Infraestrutura', 'Outros', 'Reunião']
+];
+const TIPOS_FLAT = TIPOS.flat();
+const FIELDS = [
+  {k: 'cliente', label: 'Nome e código do cliente', q: 'Qual é o nome e o código do cliente?', ex: 'Casa de Menino Jesus de Praga, código 3013'},
+  {k: 'projeto', label: 'Projeto', q: 'Qual é o nome oficial do projeto, como aparece no RTA?', ex: 'GH - IMPL - CS MEN JESUS PRAGA - RS - APP MOBILE'},
+  {k: 'cidade', label: 'Cidade', q: 'Em qual cidade foi o atendimento?', ex: 'Porto Alegre'},
+  {k: 'estado', label: 'Estado', q: 'Qual é o estado?', ex: 'Rio Grande do Sul'},
+  {k: 'tipos', label: 'Tipo de atendimento', q: 'Qual foi o tipo de atendimento?', ex: 'Outros: Golive e operação assistida'},
+  {k: 'expectativa', label: 'Expectativa do cliente', q: 'Qual é a expectativa do cliente com relação à solução?', ex: 'Acompanhar e garantir o processo de checagem com o Assistencial Mobile'},
+  {k: 'carga', label: 'Carga horária prevista', q: 'Qual é a carga horária prevista? Se não houver, diga "nenhuma".', ex: '24 horas', na: 'cargaNA'},
+  {k: 'tabelas', label: 'Tabelas', q: 'Alguma tabela foi revisada ou cadastrada? Diga quais, ou "nenhuma".', ex: 'Revisada a tabela de setores', na: 'tabelasNA'},
+  {k: 'pendencias', label: 'Pendências', q: 'Ficou alguma pendência? Diga a tarefa, o responsável e o prazo, ou "nenhuma".', ex: 'Configurar os demais dispositivos, responsável o cliente', na: 'pendNA'},
+  {k: 'consultor', label: 'Consultor de projetos', q: 'Qual é o nome do consultor de projetos?', ex: ''},
+  {k: 'gerenteCliente', label: 'Gerente do cliente', q: 'Quem é o gerente do cliente?', ex: ''},
+  {k: 'gerenteProjeto', label: 'Gerente do projeto', q: 'Quem é o gerente do projeto?', ex: ''}
+];
+const fieldOf = k => FIELDS.find(f => f.k === k);
+function filled(p, k) {
+  const f = fieldOf(k);
+  if (f && f.na && p[f.na]) return true;
+  if (k === 'tipos') return (p.tipos || []).length > 0;
+  if (k === 'tabelas') return (p.tabelas || []).length > 0;
+  if (k === 'pendencias') return (p.pendencias || []).length > 0;
+  return !!String(p[k] || '').trim();
+}
+const missing = p => FIELDS.filter(f => !filled(p, f.k));
+const fieldValue = (p, k) => {
+  if (k === 'tipos') return (p.tipos || []).map(t => t === 'Outros' && p.outros ? 'Outros – ' + p.outros : t).join(', ');
+  if (k === 'tabelas') return p.tabelasNA && !(p.tabelas || []).length ? 'Nenhuma' : (p.tabelas || []).map(t => t.tabela).join('; ');
+  if (k === 'pendencias') return p.pendNA && !(p.pendencias || []).length ? 'Nenhuma' : (p.pendencias || []).map(t => t.tarefa).join('; ');
+  if (k === 'carga' && p.cargaNA && !p.carga) return 'Não informada';
+  return p[k] || '';
+};
+
+/* ============ estado ============ */
+const LS = 'minha-rta-v1';
+const fresh = () => ({v: 1, updatedAt: 0, activeId: null, settings: {consultor: ''}, projects: [], days: [], log: []});
+function migrate(d) {
+  const b = fresh();
+  if (!d || typeof d !== 'object') return b;
+  const o = Object.assign(b, d);
+  o.settings = Object.assign(fresh().settings, d.settings || {});
+  for (const k of ['projects', 'days', 'log']) if (!Array.isArray(o[k])) o[k] = [];
+  for (const p of o.projects) { for (const k of ['tipos', 'tabelas', 'pendencias']) if (!Array.isArray(p[k])) p[k] = []; }
+  return o;
+}
+let S = fresh();
+try { const raw = localStorage.getItem(LS); if (raw) S = migrate(JSON.parse(raw)); } catch (e) {}
+
+let dbRef = null, saving = false, dirty = false, saveTimer = null;
+function setSync(kind) {
+  const el = $('#sync'); el.className = 'sync ' + (kind === 'ok' ? 'ok' : kind === 'err' ? 'err' : '');
+  el.querySelector('span').textContent = kind === 'ok' ? 'Salvo na nuvem' : kind === 'err' ? 'Não salvou na nuvem' : kind === 'wait' ? 'Conectando…' : 'Salvo neste aparelho';
+}
+function persist() {
+  S.updatedAt = Date.now();
+  if (S.log.length > 50) S.log = S.log.slice(-50);
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+  dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 600);
+}
+async function flush() {
+  if (!dbRef || saving || !dirty) return;
+  saving = true; dirty = false;
+  try { await dbRef.set(clone(S)); setSync('ok'); }
+  catch (e) { setSync('err'); }
+  finally { saving = false; if (dirty) saveTimer = setTimeout(flush, 800); }
+}
+const undoStack = [];
+function snapshot() { undoStack.push(JSON.stringify({...S, log: undefined})); if (undoStack.length > 15) undoStack.shift(); }
+function undo() { const prev = undoStack.pop(); if (!prev) return false; const log = S.log; S = migrate(JSON.parse(prev)); S.log = log; return true; }
+
+/* ============ consultas ============ */
+const proj = id => S.projects.find(p => p.id === id) || null;
+const active = () => { const p = proj(S.activeId); return p && !p.closedAt ? p : null; };
+const pName = p => p ? (p.nome || p.projeto || p.cliente || 'Projeto') : '';
+const daysOf = pid => S.days.filter(d => d.projectId === pid).sort((a, b) => a.date.localeCompare(b.date));
+function period(p) {
+  const ds = daysOf(p.id).map(d => d.date);
+  return {inicio: p.inicio || ds[0] || null, termino: p.termino || ds[ds.length - 1] || null};
+}
+function findProject(name) {
+  const nm = strip(name); if (!nm) return null;
+  let p = S.projects.find(p => [p.nome, p.projeto, p.cliente].some(x => strip(x) === nm));
+  if (p) return p;
+  if (nm.length >= 3) p = S.projects.find(p => [p.nome, p.projeto, p.cliente].some(x => { const s = strip(x); return s && (s.includes(nm) || (nm.includes(s) && s.length >= 4)); }));
+  if (p) return p;
+  const words = nm.split(' ').filter(w => w.length >= 4);
+  if (words.length) { let best = null, bs = 0; for (const q of S.projects) { const hay = strip([q.nome, q.projeto, q.cliente].join(' ')); const sc = words.filter(w => hay.includes(w)).length; if (sc > bs) { bs = sc; best = q; } } if (bs >= Math.min(2, words.length)) return best; }
+  return null;
+}
+function newProject(nome) {
+  const p = {id: uid(), nome: nome.trim(), cliente: '', projeto: '', cidade: '', estado: '', tipos: [], outros: '', expectativa: '', carga: '', tabelas: [], pendencias: [], consultor: S.settings.consultor || '', gerenteCliente: '', gerenteProjeto: '', inicio: null, termino: null, createdAt: Date.now(), closedAt: null};
+  S.projects.push(p);
+  return p;
+}
+
+/* ============ datas faladas (sem IA) ============ */
+const MONTHS = {janeiro:1, fevereiro:2, marco:3, abril:4, maio:5, junho:6, julho:7, agosto:8, setembro:9, outubro:10, novembro:11, dezembro:12};
+function localDate(text) {
+  const n = strip(text), t = todayISO();
+  if (/\banteontem\b/.test(n)) return addDays(t, -2);
+  if (/\bontem\b/.test(n)) return addDays(t, -1);
+  let m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(n);
+  if (m) { let y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : +t.slice(0, 4); const d = `${y}-${pad(+m[2])}-${pad(+m[1])}`; return okD(d) && d <= t ? d : (okD(d) ? `${y - 1}-${pad(+m[2])}-${pad(+m[1])}` : null); }
+  m = new RegExp('\\bdia\\s+(\\d{1,2})(?:\\s+de\\s+(' + Object.keys(MONTHS).join('|') + '))?').exec(n);
+  if (m) { const mo = m[2] ? MONTHS[m[2]] : +t.slice(5, 7); let d = `${t.slice(0, 4)}-${pad(mo)}-${pad(+m[1])}`; if (d > t) d = m[2] ? `${+t.slice(0, 4) - 1}${d.slice(4)}` : iso(new Date(+t.slice(0, 4), mo - 2, +m[1])); return d; }
+  return null;
+}
+function tidy(text) {
+  let s = String(text || '').replace(/\s+/g, ' ').trim();
+  s = s.replace(/\b(né|tipo assim|aí|então assim|ahn|hum|é\.\.\.)\b[,]?\s*/gi, '').replace(/\s+([,.;:])/g, '$1').trim();
+  if (!s) return '';
+  s = s[0].toUpperCase() + s.slice(1);
+  if (!/[.!?]$/.test(s)) s += '.';
+  return s;
+}
+
+/* ============ Claude ============ */
+let sample = null;
+function projBrief(p) {
+  const o = {};
+  for (const f of FIELDS) if (filled(p, f.k)) o[f.label] = fieldValue(p, f.k);
+  const pr = period(p); if (pr.inicio) o['Período'] = fmtDY(pr.inicio) + ' a ' + fmtDY(pr.termino);
+  return o;
+}
+async function aiInterpret(text, p, askK) {
+  if (!sample) return null;
+  const t = todayISO();
+  const f = askK ? fieldOf(askK) : null;
+  const prompt = `Você ajuda uma consultora de implantação de sistemas hospitalares MV a preencher o RTA (Relatório Técnico de Atendimento) de um projeto.
+Hoje é ${t} (${WD[dow(t)]}).
+Projeto ativo: ${pName(p)}.
+Dados do RTA já preenchidos: ${JSON.stringify(projBrief(p))}.
+Campos ainda vazios: ${missing(p).map(x => x.label).join(', ') || 'nenhum'}.
+${f ? `Ela está RESPONDENDO à pergunta "${f.q}" (campo "${f.label}"). Coloque a resposta nesse campo.` : 'Normalmente ela está ditando as atividades realizadas no dia.'}
+
+Texto ditado (transcrição de voz, pode ter erros):
+"""${String(text).replace(/"""/g, '')}"""
+
+Tarefas:
+1. "atividade": se o texto descreve atividades realizadas no atendimento, reescreva em português formal, no estilo de relatório técnico de consultoria: impessoal, frases completas, pretérito, sem marcas de fala ("né", "aí", "tipo", "então"), sem repetições, com pontuação correta e termos técnicos bem escritos (Golive, Beira Leito, PDA, Operação Assistida, PEP, Soul MV). Não invente fatos e não omita informações. Um parágrafo, ou dois se houver assuntos bem distintos. Se não houver atividade no texto, null.
+   Exemplo do estilo: "Rotina de acompanhamento em Golive. Apoio nas configurações de limites de horários para alguns setores e esclarecimento de dúvidas remanescentes sobre a checagem de medicamentos atrasados, medicamentos em gotas, mililitro e dupla checagem. Após esse acompanhamento inicial, as checagens dos demais horários do dia seguiram sem necessidade de intervenção."
+2. "data": dia a que as atividades se referem, só se ela disser (ontem, dia 12, segunda passada...), em AAAA-MM-DD; senão null.
+3. "campos": só dados do RTA ditos explicitamente: "cliente" (nome e código do cliente, ex.: "Casa de Menino Jesus de Praga - 3013"), "projeto" (nome oficial do projeto), "cidade", "estado" (sigla da UF, ex.: RS), "tipos" (lista só com nomes exatos de: ${TIPOS_FLAT.join(' | ')}), "outros" (texto curto em maiúsculas para o tipo Outros, ex.: "GOLIVE/ OP ASSISTIDA"; Golive e operação assistida vão em Outros), "expectativa" (expectativa do cliente com relação à solução, em texto formal), "carga" (carga horária prevista, ex.: "24 horas"), "consultor", "gerenteCliente", "gerenteProjeto" (nomes com iniciais maiúsculas), "inicio" e "termino" (período do levantamento, AAAA-MM-DD).
+4. "pendencias": lista de {"tarefa" (texto formal), "responsavel", "prazo" (DD/MM/AAAA ou vazio)} que ela citar.
+5. "tabelas": lista de {"tabela", "revisar" (true/false), "cadastrar" (true/false), "observacao"} que ela citar.
+6. "nenhuma": lista com "pendencias", "tabelas" e/ou "carga" quando ela disser que não há.
+
+Responda só com JSON: {"atividade":null,"data":null,"campos":{},"pendencias":[],"tabelas":[],"nenhuma":[]}`;
+  const r = await sample.json(prompt, {modelTier: 'default'});
+  return r && typeof r === 'object' ? r : null;
+}
+async function aiImprove(text) {
+  if (!sample) return tidy(text);
+  const r = await sample(`Reescreva o texto abaixo em português formal, no estilo de relatório técnico de consultoria de implantação de sistemas hospitalares MV: impessoal, frases completas, pretérito, sem marcas de fala, sem repetições e com termos técnicos bem escritos. Não invente fatos e não omita informações. Responda só com o texto reescrito, sem aspas nem comentários.\n\n"""${String(text).replace(/"""/g, '')}"""`, {modelTier: 'default'});
+  return String(r && r.text || '').trim() || tidy(text);
+}
+
+/* ============ aplicar respostas ============ */
+const canonTipo = s => { const n = strip(s); return TIPOS_FLAT.find(t => strip(t) === n) || TIPOS_FLAT.find(t => n && strip(t).includes(n)) || null; };
+function applyFields(p, r) {
+  const changed = [];
+  const c = r && r.campos && typeof r.campos === 'object' ? r.campos : {};
+  for (const k of ['cliente', 'projeto', 'cidade', 'estado', 'expectativa', 'carga', 'consultor', 'gerenteCliente', 'gerenteProjeto']) {
+    const v = c[k]; if (typeof v === 'string' && v.trim()) { p[k] = v.trim(); changed.push(fieldOf(k).label); if (k === 'carga') p.cargaNA = false; }
+  }
+  if (Array.isArray(c.tipos) && c.tipos.length) {
+    const ts = [...new Set(c.tipos.map(canonTipo).filter(Boolean))];
+    if (ts.length) { p.tipos = ts; changed.push('Tipo de atendimento'); }
+  }
+  if (typeof c.outros === 'string' && c.outros.trim()) { p.outros = c.outros.trim(); if (!p.tipos.includes('Outros')) p.tipos.push('Outros'); if (!changed.includes('Tipo de atendimento')) changed.push('Tipo de atendimento'); }
+  if (okD(c.inicio)) { p.inicio = c.inicio; changed.push('Início'); }
+  if (okD(c.termino)) { p.termino = c.termino; changed.push('Término'); }
+  if (Array.isArray(r.pendencias)) for (const x of r.pendencias) if (x && x.tarefa) { p.pendencias.push({tarefa: String(x.tarefa).trim(), responsavel: String(x.responsavel || '').trim(), prazo: String(x.prazo || '').trim()}); p.pendNA = false; if (!changed.includes('Pendências')) changed.push('Pendências'); }
+  if (Array.isArray(r.tabelas)) for (const x of r.tabelas) if (x && x.tabela) { p.tabelas.push({tabela: String(x.tabela).trim(), revisar: !!x.revisar, cadastrar: !!x.cadastrar, obs: String(x.observacao || '').trim()}); p.tabelasNA = false; if (!changed.includes('Tabelas')) changed.push('Tabelas'); }
+  if (Array.isArray(r.nenhuma)) for (const k of r.nenhuma) { const f = fieldOf(k); if (f && f.na && !filled(p, k)) { p[f.na] = true; changed.push(f.label + ' (nenhuma)'); } }
+  return changed;
+}
+// Resposta sem IA: o texto vai direto para o campo.
+function applyRaw(p, k, text) {
+  const s = String(text || '').trim(); if (!s) return [];
+  const f = fieldOf(k);
+  if (f.na && /^(nao|nenhum|nenhuma|nada|sem)\b/.test(strip(s))) { p[f.na] = true; return [f.label + ' (nenhuma)']; }
+  if (k === 'tipos') {
+    const n = strip(s), ts = TIPOS_FLAT.filter(t => n.includes(strip(t).replace(/[^a-z ]/g, ' ').split(' ')[0]));
+    if (/golive|go live|assistida/.test(n) || !ts.length) { if (!ts.includes('Outros')) ts.push('Outros'); p.outros = s.replace(/^outros?\s*[:\-–]?\s*/i, '').toUpperCase(); }
+    p.tipos = [...new Set(ts)]; return [f.label];
+  }
+  if (k === 'pendencias') { p.pendencias.push({tarefa: tidy(s), responsavel: '', prazo: ''}); return [f.label]; }
+  if (k === 'tabelas') { p.tabelas.push({tabela: s, revisar: false, cadastrar: false, obs: ''}); return [f.label]; }
+  p[k] = k === 'expectativa' ? tidy(s) : s; return [f.label];
+}
+function saveActivity(p, date, formal, raw) {
+  let d = S.days.find(x => x.projectId === p.id && x.date === date);
+  if (d) { d.text = (d.text ? d.text.trim() + '\n\n' : '') + formal; d.raw = (d.raw ? d.raw + '\n\n' : '') + raw; d.updatedAt = Date.now(); return {d, appended: true}; }
+  d = {id: uid(), projectId: p.id, date, text: formal, raw, createdAt: Date.now(), updatedAt: Date.now()};
+  S.days.push(d); return {d, appended: false};
+}
+
+/* ============ comandos ============ */
+function parseLocal(text) {
+  const n = strip(text);
+  if (/^(desfaz|desfazer|desfaca|voltar)\b/.test(n)) return {intent: 'desfazer'};
+  if (/\b(ger\w*|baix\w*|export\w*|emit\w*)\b.*\b(pdf|relatorio|rta)\b/.test(n) && n.split(' ').length <= 12) return {intent: 'pdf', ref: afterProjeto(text)};
+  if (/\b(finaliz\w*|encerr\w*|conclu\w*|fech\w*)\b/.test(n) && /\b(projeto|registro|rta|relatorio)\b/.test(n) && n.split(' ').length <= 14) return {intent: 'finalizar', ref: afterProjeto(text)};
+  if (/\b(reabr\w*|reativ\w*)\b/.test(n) && /\bprojeto\b/.test(n)) return {intent: 'reabrir', ref: afterProjeto(text)};
+  if (/\b(cri\w*|abr\w*|inici\w*|comec\w*|cadastr\w*|nov[oa])\b/.test(n) && /\b(registro|rta|projeto)\b/.test(n) && n.split(' ').length <= 24) {
+    const name = afterProjeto(text) || text.replace(/^.*?\b(?:registros?\s+(?:de\s+atividades?\s+)?|rta\s+)(?:(?:do|da|de|para|pro|referente\s+ao?)\s+)?/i, '');
+    return {intent: 'criar', name: cleanName(name)};
+  }
+  if (/\b(mud\w*|troc\w*|alter\w*|ativ\w*|volt\w*|us[ae]r?|selecion\w*|registr\w*\s+no)\b.*\bprojeto\b/.test(n) && n.split(' ').length <= 14) return {intent: 'trocar', ref: afterProjeto(text)};
+  return null;
+}
+function afterProjeto(text) {
+  const m = /\bprojeto\b\s*(?:chamado|de\s+nome|com\s+o\s+nome(?:\s+de)?)?\s*[:\-]?\s*(.+)$/i.exec(text);
+  return m ? cleanName(m[1]) : '';
+}
+const cleanName = s => String(s || '').replace(/["“”]/g, '').replace(/^\s*(?:o|a|do|da|de)\s+/i, '').replace(/[\s,.;:!?]+$/g, '').replace(/\s+(?:em\s+pdf|pdf)$/i, '').trim();
+
+async function execute(text, viaVoice) {
+  const c = parseLocal(text);
+  const cur = active();
+  if (c && c.intent === 'desfazer') return undo() ? {kind: 'ok', text: 'Desfeito. Voltei ao estado anterior à última alteração.'} : {kind: 'err', text: 'Não há nada para desfazer nesta sessão.'};
+  if (c && c.intent === 'criar') {
+    if (!c.name) return {kind: 'err', text: 'Qual é o nome do projeto? Diga, por exemplo: "criar registro de atividades do projeto APP Assistencial Menino Jesus".'};
+    const ex = findProject(c.name);
+    snapshot();
+    if (ex) { if (ex.closedAt) ex.closedAt = null; S.activeId = ex.id; S.ask = null; return {kind: 'ok', undoable: true, text: `O projeto ${pName(ex)} já existia. A partir de agora, tudo o que você ditar vai para ele.`}; }
+    const p = newProject(c.name); S.activeId = p.id; S.ask = null;
+    return {kind: 'ok', undoable: true, text: `Projeto criado: ${pName(p)}.\nA partir de agora, fale o que fez no dia e eu registro com texto formal. Os dados do cabeçalho do RTA (cliente, cidade, gerentes…) eu peço aos poucos e no fim.`,
+      actions: [{label: 'Preencher cabeçalho agora', run: () => { setTimeout(() => wizard(p.id), 50); return null; }}]};
+  }
+  if (c && (c.intent === 'trocar' || c.intent === 'finalizar' || c.intent === 'pdf' || c.intent === 'reabrir')) {
+    const p = c.ref ? findProject(c.ref) : (c.intent === 'reabrir' ? null : (cur || proj(S.activeId)));
+    if (!p) return {kind: 'err', text: c.ref ? `Não encontrei o projeto "${c.ref}". Veja os nomes na aba Projetos.` : 'De qual projeto? Diga o nome dele.'};
+    if (c.intent === 'trocar') { snapshot(); if (p.closedAt) p.closedAt = null; S.activeId = p.id; S.ask = null; return {kind: 'ok', undoable: true, text: `Agora registrando em ${pName(p)}.`}; }
+    if (c.intent === 'reabrir') { snapshot(); p.closedAt = null; S.activeId = p.id; return {kind: 'ok', undoable: true, text: `${pName(p)} foi reaberto e voltou a ser o projeto ativo.`}; }
+    if (c.intent === 'pdf') { setTimeout(() => downloadPDF(p), 30); return {kind: 'ok', text: `Gerando o PDF do RTA de ${pName(p)}…`}; }
+    setTimeout(() => wizard(p.id, true), 50);
+    return {kind: 'ok', text: `Vamos finalizar ${pName(p)}. ${missing(p).length ? `Faltam ${missing(p).length} campos do RTA; abri as perguntas.` : 'Todos os campos estão preenchidos.'}`};
+  }
+  // ditado: atividade do dia e/ou campos do RTA
+  if (!cur) return {kind: 'err', text: 'Primeiro diga em qual projeto registrar. Exemplo: "criar registro de atividades do projeto APP Assistencial Menino Jesus".'};
+  const askK = S.ask && S.ask.projectId === cur.id ? S.ask.k : null;
+  let r = null, aiFailed = false;
+  if (sample) { try { r = await aiInterpret(text, cur, askK); } catch (e) { aiFailed = true; } }
+  snapshot();
+  const lines = [];
+  let formal = null, date = null, changed = [];
+  if (r) {
+    changed = applyFields(cur, r);
+    if (r.atividade && String(r.atividade).trim()) { formal = String(r.atividade).trim(); date = okD(r.data) || localDate(text) || todayISO(); }
+    if (askK && !changed.length && !formal) changed = applyRaw(cur, askK, text);
+  } else if (askK) {
+    changed = applyRaw(cur, askK, text);
+  } else {
+    date = localDate(text) || todayISO();
+    formal = tidy(text.replace(/^\s*(?:(?:no|em)\s+)?(?:hoje|ontem|anteontem|dia\s+\d{1,2}(?:\/\d{1,2}(?:\/\d{2,4})?)?(?:\s+de\s+[a-zç]+)?|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*[,:\-–]?\s*/i, ''));
+  }
+  if (date && date > todayISO()) date = todayISO();
+  let rec = null;
+  if (formal) { rec = saveActivity(cur, date, formal, text); }
+  if (askK && filled(cur, askK)) S.ask = null;
+  if (!formal && !changed.length) { undoStack.pop(); return {kind: 'err', text: 'Não identifiquei atividade nem dado do RTA nesse texto. Tente de novo com mais detalhes.'}; }
+  if (rec) lines.push(`${rec.appended ? 'Acrescentado ao registro de' : 'Registro de'} ${fmtDay(date)} em ${pName(cur)}:`);
+  if (changed.length) lines.push('RTA atualizado: ' + changed.join(', ') + '.');
+  if (aiFailed) lines.push('(Não consegui falar com o Claude agora; guardei o texto como você ditou. Depois use "Melhorar texto" na aba Dias.)');
+  else if (!sample && formal) lines.push('(Sem o Claude disponível aqui, guardei o texto com ajustes simples. Abra pelo claude.ai para a melhoria formal.)');
+  const res = {kind: 'ok', undoable: true, text: lines.join('\n'), formal: rec ? formal : null, dayId: rec ? rec.d.id : null};
+  // sugere o próximo campo que falta
+  const miss = missing(cur);
+  if (!S.ask && miss.length) {
+    const f = miss[0];
+    res.text += `\n\nPara o RTA, ainda falta: ${miss.map(x => x.label).join(', ')}.`;
+    res.actions = [{label: `Responder: ${f.label}`, primary: false, mic: true, run: () => { startAsk(cur.id, f.k); return null; }}];
+  } else if (S.ask) {
+    const f = fieldOf(S.ask.k);
+    res.text += `\nAinda aguardo: ${f.label}.`;
+  }
+  return res;
+}
+function startAsk(pid, k) {
+  S.ask = {projectId: pid, k}; persist(); renderAsk();
+  if (dict && !dict.active()) startMic();
+  else if (!dict) cmdEl.focus();
+}
+
+/* ============ conversa ============ */
+const pending = new Map();
+async function runCommand(text, viaVoice) {
+  text = String(text || '').trim(); if (!text) return;
+  const entry = {id: uid(), at: Date.now(), q: text, a: 'Registrando…', kind: 'wait'};
+  S.log.push(entry); renderLog();
+  let r;
+  try { r = await execute(text, viaVoice); } catch (e) { r = {kind: 'err', text: 'Algo deu errado ao registrar. Tente de novo.'}; }
+  applyReply(entry, r, viaVoice);
+}
+function applyReply(entry, r, viaVoice) {
+  entry.a = r.text; entry.kind = r.kind; entry.undo = !!r.undoable; entry.formal = r.formal || null; entry.dayId = r.dayId || null;
+  if (r.actions && r.actions.length) pending.set(entry.id, r.actions); else pending.delete(entry.id);
+  persist(); render();
+  if (viaVoice && tts) tts.speak(r.text.split('\n')[0], {language: 'pt-BR'}).catch(() => {});
+}
+function renderLog() {
+  const el = $('#log');
+  const items = S.log.slice(-25).reverse();
+  $('#logCount').textContent = S.log.length ? S.log.length + (S.log.length === 1 ? ' mensagem' : ' mensagens') : '';
+  if (!items.length) { el.innerHTML = `<div class="empty"><b>Nada registrado ainda</b>Comece criando o projeto. Depois é só falar o que fez no dia.</div>`; return; }
+  const lastUndoId = [...S.log].reverse().find(x => x.undo)?.id;
+  el.innerHTML = items.map(x => {
+    const acts = pending.get(x.id);
+    const time = new Date(x.at).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+    let btns = '';
+    if (acts) btns += acts.map((a, i) => `<button type="button" class="btn ${a.primary ? 'pri' : ''}" data-act="${esc(x.id)}" data-i="${i}">${esc(a.label)}</button>`).join('');
+    if (x.dayId && S.days.some(d => d.id === x.dayId)) btns += `<button type="button" class="btn ghost" data-edit-day="${esc(x.dayId)}">Editar texto</button>`;
+    if (x.undo && x.id === lastUndoId && undoStack.length) btns += `<button type="button" class="btn ghost" data-undo="${esc(x.id)}">Desfazer</button>`;
+    const body = esc(x.a).replace(/\n/g, '<br>');
+    return `<div class="ex"><div class="q">${esc(x.q)}</div><div class="a ${x.kind === 'err' ? 'err' : ''}">${x.formal ? body.replace(/<br>/, `<span class="formal">${esc(x.formal)}</span>`) : body}${btns ? `<div class="acts">${btns}</div>` : ''}</div><span class="when">${esc(time)}</span></div>`;
+  }).join('');
+}
+$('#log').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.editDay) { daySheet(b.dataset.editDay); return; }
+  if (b.dataset.undo) { const x = S.log.find(l => l.id === b.dataset.undo); if (undo()) { if (x) x.undo = false; S.log.push({id: uid(), at: Date.now(), q: 'Desfazer', a: 'Desfeito. Voltei ao estado anterior.', kind: 'ok'}); persist(); render(); } return; }
+  const id = b.dataset.act; const acts = pending.get(id); if (!acts) return;
+  const act = acts[+b.dataset.i];
+  pending.delete(id);
+  const r = act.run();
+  if (r) { const entry = {id: uid(), at: Date.now(), q: act.label, a: '', kind: 'ok'}; S.log.push(entry); applyReply(entry, r, false); }
+  else render();
+});
+
+/* ============ telas ============ */
+let view = 'registrar', selPid = null;
+function render() {
+  const t = todayISO();
+  $('#todayLabel').textContent = WD[dow(t)][0].toUpperCase() + WD[dow(t)].slice(1) + ', ' + parseISO(t).getDate() + ' de ' + MN[parseISO(t).getMonth()];
+  renderActive(); renderAsk(); renderLog(); renderExamples();
+  if (view === 'projetos') renderProjects();
+  if (view === 'dias') renderDays();
+  if (view === 'rta') renderRTA();
+}
+function renderActive() {
+  const p = active(), el = $('#activeBox');
+  el.className = 'active' + (p ? '' : ' none');
+  if (!p) { el.innerHTML = `<span class="dot"></span><div class="txt"><span class="eyebrow">Nenhum projeto ativo</span><b>Diga "criar registro de atividades do projeto…"</b></div>`; return; }
+  const n = daysOf(p.id).length, m = missing(p).length;
+  el.innerHTML = `<span class="dot"></span><div class="txt"><span class="eyebrow">Registrando em</span><b>${esc(pName(p))}</b><span class="small muted">${n} ${n === 1 ? 'dia registrado' : 'dias registrados'} · ${m ? m + ' campos do RTA faltando' : 'RTA completo'}</span></div><button type="button" class="btn" id="swapBtn">Trocar</button>`;
+  $('#swapBtn').onclick = pickProjectSheet;
+}
+function renderAsk() {
+  const el = $('#askBar'), p = active();
+  if (!S.ask || !p || S.ask.projectId !== p.id || filled(p, S.ask.k)) { el.hidden = true; if (S.ask && (!p || S.ask.projectId !== p.id || filled(p, S.ask.k))) S.ask = null; return; }
+  const f = fieldOf(S.ask.k);
+  el.hidden = false;
+  el.innerHTML = `<div class="txt"><b>${esc(f.label)}</b><br>${esc(f.q)}${f.ex ? `<br><span class="small muted">Ex.: ${esc(f.ex)}</span>` : ''}</div><button type="button" class="btn ghost" id="askCancel">Agora não</button>`;
+  $('#askCancel').onclick = () => { S.ask = null; persist(); renderAsk(); };
+}
+const EXAMPLES = [
+  'criar registro de atividades do projeto APP Assistencial Menino Jesus',
+  'Hoje fiz o acompanhamento do golive, ajudei a configurar os limites de horário dos setores e tirei dúvidas sobre checagem de medicamento atrasado e dupla checagem',
+  'o cliente é a Casa de Menino Jesus de Praga, código 3013, em Porto Alegre, RS',
+  'ficou pendente o cliente configurar os demais dispositivos',
+  'trocar para o projeto …',
+  'finalizar projeto',
+  'gerar PDF'
+];
+function renderExamples() {
+  const el = $('#examples');
+  if (S.log.length > 6) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = EXAMPLES.map((x, i) => `<button type="button" class="chip" data-ex="${i}">${esc(x)}</button>`).join('');
+}
+$('#examples').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (!b) return; cmdEl.value = EXAMPLES[+b.dataset.ex]; autoGrow(); cmdEl.focus(); });
+
+function projCard(p) {
+  const pr = period(p), n = daysOf(p.id).length, m = missing(p).length;
+  const isA = S.activeId === p.id && !p.closedAt;
+  return `<button type="button" class="proj" data-proj="${esc(p.id)}">
+    <div class="proj-top"><div><b style="display:block">${esc(pName(p))}</b>${p.cliente ? `<span class="small muted">${esc(p.cliente)}</span>` : ''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${isA ? '<span class="pill act">Registrando</span>' : ''}${p.closedAt ? '<span class="pill done">Finalizado</span>' : ''}${m ? `<span class="pill warn">${m} campos faltando</span>` : '<span class="pill run">RTA completo</span>'}</div></div>
+    <div class="meta"><span>Dias <b class="num">${n}</b></span><span>Período <b class="num">${pr.inicio ? fmtDY(pr.inicio) + ' a ' + fmtDY(pr.termino) : '—'}</b></span>${p.closedAt ? `<span>Finalizado <b class="num">${fmtDY(p.closedAt)}</b></span>` : ''}</div>
+  </button>`;
+}
+function renderProjects() {
+  const open = S.projects.filter(p => !p.closedAt).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const done = S.projects.filter(p => p.closedAt).sort((a, b) => b.closedAt.localeCompare(a.closedAt));
+  $('#projCount').textContent = open.length ? open.length + ' em andamento' : '';
+  $('#plist').innerHTML = open.length ? open.map(projCard).join('') : `<div class="empty"><b>Nenhum projeto em andamento</b>Na aba Registrar, diga "criar registro de atividades do projeto" e o nome.</div>`;
+  $('#phistCard').hidden = !done.length;
+  $('#phistCount').textContent = done.length ? done.length + (done.length === 1 ? ' finalizado' : ' finalizados') : '';
+  $('#phist').innerHTML = done.map(projCard).join('');
+  const sc = $('#setConsultor'); if (document.activeElement !== sc) sc.value = S.settings.consultor || '';
+}
+$('#setConsultor').addEventListener('change', e => { S.settings.consultor = e.target.value.trim(); for (const p of S.projects) if (!p.consultor && !p.closedAt) p.consultor = S.settings.consultor; persist(); toast('Salvo'); });
+document.addEventListener('click', e => { const b = e.target.closest('.proj[data-proj]'); if (b) projectSheet(b.dataset.proj); });
+
+function projChips(el, cur) {
+  const ps = S.projects.slice().sort((a, b) => (!!a.closedAt - !!b.closedAt) || (b.createdAt || 0) - (a.createdAt || 0));
+  el.innerHTML = ps.map(p => `<button type="button" class="chip ${p.id === cur ? 'on' : ''}" data-pick="${esc(p.id)}">${esc(pName(p))}${p.closedAt ? ' ✓' : ''}</button>`).join('');
+}
+function curSel() {
+  if (selPid && proj(selPid)) return proj(selPid);
+  const p = active() || S.projects.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
+  selPid = p ? p.id : null; return p;
+}
+for (const id of ['#dayProj', '#rtaProj']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; selPid = b.dataset.pick; render(); });
+
+function renderDays() {
+  const p = curSel();
+  projChips($('#dayProj'), p && p.id);
+  $('#dayAdd').disabled = !p;
+  if (!p) { $('#dayList').innerHTML = `<div class="empty"><b>Nenhum projeto ainda</b>Crie um projeto na aba Registrar.</div>`; $('#dayCount').textContent = ''; return; }
+  const ds = daysOf(p.id);
+  $('#dayCount').textContent = ds.length + (ds.length === 1 ? ' dia' : ' dias');
+  $('#dayList').innerHTML = ds.length ? ds.map(d => { const dt = parseISO(d.date); return `<div class="day"><div class="dt"><b class="num">${pad(dt.getDate())}</b><span>${MN[dt.getMonth()].slice(0, 3)} ${dt.getFullYear()}</span><br><span>${WD[dt.getDay()].slice(0, 3)}</span></div><div class="body"><p>${esc(d.text)}</p><div class="acts"><button type="button" class="btn" data-edit-day="${esc(d.id)}">Editar</button></div></div></div>`; }).join('')
+    : `<div class="empty"><b>Nenhum dia registrado</b>Na aba Registrar, com este projeto ativo, fale o que fez no dia.</div>`;
+}
+$('#dayList').addEventListener('click', e => { const b = e.target.closest('[data-edit-day]'); if (b) daySheet(b.dataset.editDay); });
+$('#dayAdd').onclick = () => { const p = curSel(); if (p) daySheet(null, p.id); };
+
+/* ---- aba RTA ---- */
+function renderRTA() {
+  const p = curSel();
+  projChips($('#rtaProj'), p && p.id);
+  $('#rtaFormCard').hidden = $('#rtaPrevCard').hidden = !p;
+  if (!p) { $('#rtaTop').innerHTML = `<div class="empty"><b>Nenhum projeto ainda</b>Crie um projeto na aba Registrar.</div>`; $('#rtaPill').textContent = ''; return; }
+  const miss = missing(p), tot = FIELDS.length;
+  $('#rtaPill').className = 'pill ' + (miss.length ? 'warn' : 'run');
+  $('#rtaPill').textContent = miss.length ? miss.length + ' campos faltando' : 'Completo';
+  $('#rtaTop').innerHTML = `<div class="progress" style="margin-bottom:10px"><i style="width:${Math.round((tot - miss.length) / tot * 100)}%"></i></div>
+    ${miss.length ? `<div class="small muted" style="margin-bottom:6px">Faltam:</div><div class="miss-list" style="margin-bottom:12px">${miss.map(f => `<span class="pill warn">${esc(f.label)}</span>`).join('')}</div>` : ''}
+    <div class="btn-row">${miss.length ? '<button type="button" class="btn" id="rtaWiz">Completar falando</button>' : ''}<button type="button" class="btn pri" id="rtaPdf">Baixar PDF</button><button type="button" class="btn" id="rtaFin">${p.closedAt ? 'Reabrir projeto' : 'Finalizar projeto'}</button></div>
+    <p class="hint" id="pdfHint" hidden></p>`;
+  const w = $('#rtaWiz'); if (w) w.onclick = () => wizard(p.id);
+  $('#rtaPdf').onclick = () => downloadPDF(p);
+  $('#rtaFin').onclick = () => { if (p.closedAt) { snapshot(); p.closedAt = null; persist(); render(); toast('Projeto reaberto'); } else wizard(p.id, true); };
+  renderForm(p); renderPaper(p);
+}
+function renderForm(p) {
+  const pr = period(p);
+  const inp = (k, label, ph) => `<div class="field ${filled(p, k) ? '' : 'miss'}"><label for="f-${k}">${esc(label)}</label><input id="f-${k}" data-f="${k}" value="${esc(p[k] || '')}" placeholder="${esc(ph || '')}"></div>`;
+  $('#rtaForm').innerHTML = `
+    <div class="field"><label for="f-nome">Nome curto no app</label><input id="f-nome" data-f="nome" value="${esc(p.nome || '')}"></div>
+    <div class="sec">I · Identificação do cliente</div>
+    <div class="fgrid">${inp('cliente', 'Nome e código do cliente', 'Casa de Menino Jesus de Praga- 3013')}${inp('projeto', 'Projeto', 'GH - IMPL - … - APP MOBILE')}</div>
+    <div class="fgrid">${inp('cidade', 'Cidade')}${inp('estado', 'Estado', 'RS')}</div>
+    <div class="sec">II · Período do levantamento</div>
+    <div class="fgrid"><div class="field"><label for="f-inicio">Início ${p.inicio ? '' : '(pelo 1º dia registrado)'}</label><input type="date" id="f-inicio" data-f="inicio" value="${esc(pr.inicio || '')}"></div><div class="field"><label for="f-termino">Término ${p.termino ? '' : '(pelo último dia registrado)'}</label><input type="date" id="f-termino" data-f="termino" value="${esc(pr.termino || '')}"></div></div>
+    <div class="sec">III · Tipo de atendimento</div>
+    <div class="tipos">${TIPOS_FLAT.map(t => `<label class="check"><input type="checkbox" data-tipo="${esc(t)}" ${p.tipos.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>
+    <div class="field"><label for="f-outros">Texto de "Outros"</label><input id="f-outros" data-f="outros" value="${esc(p.outros || '')}" placeholder="GOLIVE/ OP ASSISTIDA"></div>
+    <div class="sec">IV · Expectativa do cliente</div>
+    <div class="field ${filled(p, 'expectativa') ? '' : 'miss'}"><label for="f-expectativa">Expectativa do cliente com relação à solução</label><textarea id="f-expectativa" data-f="expectativa">${esc(p.expectativa || '')}</textarea></div>
+    <div class="sec">V · Carga horária prevista</div>
+    <div class="fgrid">${inp('carga', 'Carga horária prevista', 'Ex.: 24 horas')}<label class="check"><input type="checkbox" data-na="cargaNA" ${p.cargaNA ? 'checked' : ''}> Deixar em branco no RTA</label></div>
+    <div class="sec">VI · Tabelas</div>
+    <div class="plist" id="tabList">${p.tabelas.map((t, i) => `<div class="rowed"><div class="in"><input data-tab="${i}" data-k="tabela" value="${esc(t.tabela)}" placeholder="Tabela" aria-label="Tabela"><label class="check"><input type="checkbox" data-tab="${i}" data-k="revisar" ${t.revisar ? 'checked' : ''}> Revisar</label><label class="check"><input type="checkbox" data-tab="${i}" data-k="cadastrar" ${t.cadastrar ? 'checked' : ''}> Cadastrar</label><input data-tab="${i}" data-k="obs" value="${esc(t.obs || '')}" placeholder="Observação" aria-label="Observação"></div><button type="button" class="btn ghost danger" data-del-tab="${i}" aria-label="Remover">✕</button></div>`).join('')}</div>
+    <div class="btn-row"><button type="button" class="btn" id="tabAdd">Adicionar tabela</button><label class="check"><input type="checkbox" data-na="tabelasNA" ${p.tabelasNA ? 'checked' : ''}> Nenhuma tabela</label></div>
+    <div class="sec">VII · Pendências</div>
+    <div class="plist">${p.pendencias.map((t, i) => `<div class="rowed"><div class="in"><input data-pend="${i}" data-k="tarefa" value="${esc(t.tarefa)}" placeholder="Tarefa" aria-label="Tarefa" style="grid-column:1/-1"><input data-pend="${i}" data-k="responsavel" value="${esc(t.responsavel || '')}" placeholder="Responsável" aria-label="Responsável"><input data-pend="${i}" data-k="prazo" value="${esc(t.prazo || '')}" placeholder="Prazo" aria-label="Prazo"></div><button type="button" class="btn ghost danger" data-del-pend="${i}" aria-label="Remover">✕</button></div>`).join('')}</div>
+    <div class="btn-row"><button type="button" class="btn" id="pendAdd">Adicionar pendência</button><label class="check"><input type="checkbox" data-na="pendNA" ${p.pendNA ? 'checked' : ''}> Nenhuma pendência</label></div>
+    <div class="sec">VIII · Validação</div>
+    <div class="fgrid">${inp('consultor', 'Consultor de projetos')}${inp('gerenteCliente', 'Gerente cliente')}${inp('gerenteProjeto', 'Gerente do projeto')}</div>`;
+}
+$('#rtaForm').addEventListener('change', e => {
+  const p = curSel(); if (!p) return;
+  const el = e.target;
+  snapshot();
+  if (el.dataset.f) { const k = el.dataset.f; let v = el.value.trim(); if (k === 'inicio' || k === 'termino') p[k] = v || null; else p[k] = v; if (k === 'outros' && v && !p.tipos.includes('Outros')) p.tipos.push('Outros'); if (k === 'carga' && v) p.cargaNA = false; }
+  else if (el.dataset.tipo) { const t = el.dataset.tipo; p.tipos = el.checked ? [...new Set([...p.tipos, t])] : p.tipos.filter(x => x !== t); }
+  else if (el.dataset.na) p[el.dataset.na] = el.checked;
+  else if (el.dataset.tab !== undefined) { const r = p.tabelas[+el.dataset.tab]; if (r) r[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }
+  else if (el.dataset.pend !== undefined) { const r = p.pendencias[+el.dataset.pend]; if (r) r[el.dataset.k] = el.value.trim(); }
+  else { undoStack.pop(); return; }
+  persist(); renderActive();
+  const keep = el.id; renderRTA(); const again = keep && document.getElementById(keep); if (again && el.type !== 'checkbox') again.blur();
+});
+$('#rtaForm').addEventListener('click', e => {
+  const p = curSel(); if (!p) return;
+  const b = e.target.closest('button'); if (!b) return;
+  snapshot();
+  if (b.id === 'tabAdd') { p.tabelas.push({tabela: '', revisar: false, cadastrar: false, obs: ''}); p.tabelasNA = false; }
+  else if (b.id === 'pendAdd') { p.pendencias.push({tarefa: '', responsavel: '', prazo: ''}); p.pendNA = false; }
+  else if (b.dataset.delTab !== undefined) p.tabelas.splice(+b.dataset.delTab, 1);
+  else if (b.dataset.delPend !== undefined) p.pendencias.splice(+b.dataset.delPend, 1);
+  else { undoStack.pop(); return; }
+  persist(); renderRTA();
+});
+function renderPaper(p) {
+  const pr = period(p), ds = daysOf(p.id);
+  const sh = (n, t, cols) => `<tr><td class="sh" colspan="${cols || 1}"><span style="font-size:8px">${n}</span>&nbsp;&nbsp;${t}</td></tr>`;
+  const tipoTxt = t => (p.tipos.includes(t) ? '(x) ' : '(  ) ') + (t === 'Outros' && p.tipos.includes('Outros') && p.outros ? 'Outros – ' + p.outros : t);
+  const tabs = p.tabelas.filter(t => t.tabela);
+  const pends = p.pendencias.filter(t => t.tarefa);
+  $('#paper').innerHTML = `<div class="hd"><b>Relatório Técnico de Atendimento</b><img src="${LOGO}" alt=""></div>
+  <table>${sh('I -', 'IDENTIFICAÇÃO DO CLIENTE', 2)}<colgroup><col style="width:23.6%"><col></colgroup>
+    ${[['Nome e Código Cliente:', p.cliente], ['Projeto:', p.projeto], ['Cidade:', p.cidade], ['Estado:', p.estado]].map(([l, v]) => `<tr><td class="lb">${l}</td><td>${esc(v)}</td></tr>`).join('')}</table>
+  <table><colgroup><col style="width:15.9%"><col style="width:27.6%"><col style="width:19%"><col></colgroup>${sh('II -', 'PERÍODO DO LEVANTAMENTO', 4)}<tr><td class="lb">Início:</td><td>${esc(fmtDY(pr.inicio))}</td><td class="lb">Término:</td><td>${esc(fmtDY(pr.termino))}</td></tr></table>
+  <table>${sh('III -', 'TIPO DE ATENDIMENTO', 3)}${TIPOS.map(r => `<tr>${r.map(t => `<td>${esc(tipoTxt(t))}</td>`).join('')}</tr>`).join('')}</table>
+  <table>${sh('IV -', 'EXPECTATIVA DO CLIENTE COM RELAÇÃO À SOLUÇÃO')}<tr><td style="height:20px">${esc(p.expectativa)}</td></tr></table>
+  <table>${sh('V -', 'CARGA HORÁRIA PREVISTA')}<tr><td style="height:17px">${esc(p.carga)}</td></tr></table>
+  <table><colgroup><col><col style="width:12.3%"></colgroup>${sh('VI -', 'DESCRIÇÃO DAS ATIVIDADES DESENVOLVIDAS', 2)}<tr><td class="lb">ATIVIDADES</td><td class="lb ct">DATA</td></tr>
+    ${ds.length ? ds.map(d => `<tr><td class="jt">${esc(d.text)}</td><td class="ct">${esc(fmtDY(d.date))}</td></tr>`).join('') : '<tr><td style="height:60px"></td><td></td></tr>'}</table>
+  <table><colgroup><col style="width:38.2%"><col style="width:9.4%"><col style="width:11.2%"><col></colgroup><tr><td class="lb">Tabelas</td><td class="lb ct">Revisar</td><td class="lb ct">Cadastrar</td><td class="lb ct">Observação</td></tr>
+    ${tabs.length ? tabs.map(t => `<tr><td>${esc(t.tabela)}</td><td class="ct">${t.revisar ? 'X' : ''}</td><td class="ct">${t.cadastrar ? 'X' : ''}</td><td>${esc(t.obs)}</td></tr>`).join('') : '<tr><td style="height:37px"></td><td></td><td></td><td></td></tr>'}</table>
+  <table><colgroup><col style="width:63.9%"><col style="width:20.8%"><col></colgroup>${sh('VII -', 'PENDÊNCIAS', 3)}<tr><td class="lb">TAREFA</td><td class="lb ct">RESPONSÁVEL</td><td class="lb ct">PRAZO</td></tr>
+    ${pends.length ? pends.map(t => `<tr><td style="height:27px">${esc(t.tarefa)}</td><td class="ct">${esc(t.responsavel)}</td><td class="ct">${esc(t.prazo)}</td></tr>`).join('') : '<tr><td style="height:27px"></td><td></td><td></td></tr>'}</table>
+  <table>${sh('VIII -', 'VALIDAÇÃO', 3)}<tr><td class="lt" colspan="3" style="height:17px"></td></tr><tr><td class="lt">Consultor de Projetos</td><td class="lt">Gerente Cliente</td><td class="lt">Gerente do Projeto</td></tr>
+    <tr>${[p.consultor, p.gerenteCliente, p.gerenteProjeto].map(n => `<td class="ct" style="height:50px;vertical-align:top;padding-top:10px">${esc(n)}<div style="border-bottom:.8px solid #000;margin:6px 10px 0"></div></td>`).join('')}</tr></table>
+  <div class="small" style="display:flex;justify-content:space-between;font-size:8px;margin-top:8px"><span>Revisão 00</span><span>Pág. 1/ 1</span><span>FR.IC.SP.01</span></div>`;
+}
+
+/* ============ PDF (mesmo layout do modelo FR.DCO.32) ============ */
+let jsPDFLoad = null;
+function loadJsPDF() {
+  if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
+  if (!jsPDFLoad) jsPDFLoad = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = () => window.jspdf ? res(window.jspdf.jsPDF) : rej(new Error('jspdf'));
+    s.onerror = () => { jsPDFLoad = null; rej(new Error('jspdf')); };
+    document.head.appendChild(s);
+  });
+  return jsPDFLoad;
+}
+function buildPDF(JsPDF, p) {
+  const doc = new JsPDF({unit: 'pt', format: 'a4'});
+  const L = 42.6, R = 552.9, W = R - L, TOP = 105.2, BOTTOM = 792, LH = 10.35, GAP = 10.8;
+  const GREY = [191, 191, 191], LIGHT = [242, 242, 242], BLUE = [0, 51, 127];
+  let y = TOP;
+  const header = () => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(128, 128, 128);
+    doc.text('Relatório Técnico de Atendimento', L, 82);
+    try { doc.addImage(LOGO, 'JPEG', 497.65, 45.45, 55.15, 37.95); } catch (e) {}
+    doc.setDrawColor(128, 128, 128); doc.setLineWidth(0.75); doc.line(38, 88.5, R, 88.5);
+    doc.setTextColor(0, 0, 0); doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.5);
+  };
+  const newPage = () => { doc.addPage(); header(); y = TOP; };
+  const ensure = h => { if (y + h > BOTTOM) newPage(); };
+  const font = (bold, size) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size || 9); };
+  const wrap = (txt, w, bold, size) => { font(bold, size); return String(txt || '').split('\n').flatMap(par => par.trim() ? doc.splitTextToSize(par.trim(), w) : ['']); };
+  const box = (x, yy, w, h, fill) => { doc.setLineWidth(0.5); doc.setDrawColor(0, 0, 0); if (fill) { doc.setFillColor(...fill); doc.rect(x, yy, w, h, 'FD'); } else doc.rect(x, yy, w, h, 'S'); };
+  // texto numa célula: align left|center|justify, valign middle
+  const cellText = (lines, x, yy, w, h, o = {}) => {
+    font(o.bold, o.size); doc.setTextColor(...(o.color || [0, 0, 0]));
+    const lh = (o.size || 9) * 1.15, th = lines.length * lh;
+    let ty = yy + (h - th) / 2 + (o.size || 9) * 0.86;
+    lines.forEach((ln, i) => {
+      if (o.align === 'center') doc.text(ln, x + w / 2, ty, {align: 'center'});
+      else if (o.align === 'justify' && i < lines.length - 1 && lines[i + 1] !== '' && ln.trim().includes(' ')) {
+        const ws = ln.trim().split(/\s+/), tot = ws.reduce((a, t) => a + doc.getTextWidth(t), 0);
+        const gap = (w - 10.8 - tot) / (ws.length - 1);
+        let xx = x + 5.4;
+        if (gap > doc.getTextWidth(' ') * 4) doc.text(ln, xx, ty);
+        else for (const t of ws) { doc.text(t, xx, ty); xx += doc.getTextWidth(t) + gap; }
+      }
+      else doc.text(ln, x + 5.4, ty);
+      ty += lh;
+    });
+    doc.setTextColor(0, 0, 0);
+  };
+  const section = (num, title, after) => {
+    ensure(16.9 + (after || 20));
+    box(L, y, W, 16.9, GREY);
+    font(true, 8); const w1 = doc.getTextWidth(num + '  ');
+    font(true, 9); const w2 = doc.getTextWidth(title);
+    const x0 = L + (W - w1 - w2) / 2, by = y + 11.6;
+    doc.setTextColor(...BLUE); font(true, 8); doc.text(num, x0, by); font(true, 9); doc.text(title, x0 + w1, by); doc.setTextColor(0, 0, 0);
+    y += 16.9;
+  };
+  // linha de células: cols = [{w, text, bold, fill, align}]
+  const row = (cols, minH, o = {}) => {
+    const ls = cols.map(c => wrap(c.text, c.w - 10.8, c.bold, c.size));
+    const h = Math.max(minH, ...ls.map(l => l.length * (o.size || 9) * 1.15 + (o.pad ?? 8)));
+    if (!o.noBreak) ensure(h);
+    let x = L;
+    cols.forEach((c, i) => { box(x, y, c.w, h, c.fill); cellText(ls[i], x, y, c.w, h, c); x += c.w; });
+    y += h;
+  };
+  header();
+  const pr = period(p);
+  // I
+  section('I -', 'IDENTIFICAÇÃO DO CLIENTE', 80);
+  for (const [l, v] of [['Nome e Código Cliente:', p.cliente], ['Projeto:', p.projeto], ['Cidade:', p.cidade], ['Estado:', p.estado]])
+    row([{w: 120.5, text: l, bold: true, fill: GREY}, {w: W - 120.5, text: v || ''}], 19.85);
+  y += GAP;
+  // II
+  section('II -', 'PERÍODO DO LEVANTAMENTO');
+  row([{w: 81, text: 'Início:', bold: true, fill: GREY}, {w: 141, text: fmtDY(pr.inicio)}, {w: 96.9, text: 'Término:', bold: true, fill: GREY}, {w: W - 318.9, text: fmtDY(pr.termino)}], 19.8);
+  y += GAP;
+  // III
+  section('III -', 'TIPO DE ATENDIMENTO', 80);
+  const tw = [184.2, 170.2, W - 354.4];
+  for (const r of TIPOS) row(r.map((t, i) => ({w: tw[i], text: (p.tipos.includes(t) ? '(x) ' : '(  ) ') + (t === 'Outros' && p.tipos.includes('Outros') && p.outros ? 'Outros – ' + p.outros : t)})), 19.85);
+  y += GAP;
+  // IV
+  section('IV -', 'EXPECTATIVA DO CLIENTE COM RELAÇÃO À SOLUÇÃO');
+  row([{w: W, text: p.expectativa || ''}], 19.9);
+  y += GAP;
+  // V
+  section('V -', 'CARGA HORÁRIA PREVISTA');
+  row([{w: W, text: p.carga || ''}], 16.9);
+  y += GAP;
+  // VI
+  section('VI -', 'DESCRIÇÃO DAS ATIVIDADES DESENVOLVIDAS', 13.2 + 60);
+  const aw = 447.6, dw = W - aw;
+  row([{w: aw, text: 'ATIVIDADES', bold: true, fill: GREY}, {w: dw, text: 'DATA', bold: true, fill: GREY, align: 'center'}], 13.2, {pad: 3});
+  const ds = daysOf(p.id);
+  if (!ds.length) row([{w: aw, text: ''}, {w: dw, text: ''}], 60);
+  for (const d of ds) {
+    let lines = wrap(d.text, aw - 10.8);
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    const PADV = 14;
+    let h = Math.max(60, lines.length * LH + 2 * PADV);
+    if (y + h > BOTTOM && h <= BOTTOM - TOP) newPage();
+    // registro maior que o espaço da página: quebra em partes
+    while (y + h > BOTTOM) {
+      const fit = Math.max(1, Math.floor((BOTTOM - y - 2 * PADV) / LH));
+      const part = lines.slice(0, fit); lines = lines.slice(fit);
+      const ph = BOTTOM - y;
+      box(L, y, aw, ph); box(L + aw, y, dw, ph);
+      cellText(part, L, y, aw, ph, {align: 'justify'}); cellText([fmtDY(d.date)], L + aw, y, dw, ph, {align: 'center'});
+      newPage(); h = Math.max(30, lines.length * LH + 2 * PADV);
+    }
+    box(L, y, aw, h); box(L + aw, y, dw, h);
+    cellText(lines, L, y, aw, h, {align: 'justify'}); cellText([fmtDY(d.date)], L + aw, y, dw, h, {align: 'center'});
+    y += h;
+  }
+  y += GAP;
+  // Tabelas
+  const tabs = p.tabelas.filter(t => t.tabela);
+  ensure(13.2 + 37);
+  const tbw = [194.9, 48, 57, W - 299.9];
+  row([{w: tbw[0], text: 'Tabelas', bold: true, fill: GREY}, {w: tbw[1], text: 'Revisar', bold: true, fill: GREY, align: 'center'}, {w: tbw[2], text: 'Cadastrar', bold: true, fill: GREY, align: 'center'}, {w: tbw[3], text: 'Observação', bold: true, fill: GREY, align: 'center'}], 13.2, {pad: 3});
+  if (!tabs.length) row(tbw.map(w => ({w, text: ''})), 37);
+  for (const t of tabs) row([{w: tbw[0], text: t.tabela}, {w: tbw[1], text: t.revisar ? 'X' : '', align: 'center'}, {w: tbw[2], text: t.cadastrar ? 'X' : '', align: 'center'}, {w: tbw[3], text: t.obs || ''}], 19.85);
+  y += GAP;
+  // VII
+  const pends = p.pendencias.filter(t => t.tarefa);
+  section('VII -', 'PENDÊNCIAS', 13.2 + 27);
+  const pw = [326, 106.3, W - 432.3];
+  row([{w: pw[0], text: 'TAREFA', bold: true, fill: GREY}, {w: pw[1], text: 'RESPONSÁVEL', bold: true, fill: GREY, align: 'center'}, {w: pw[2], text: 'PRAZO', bold: true, fill: GREY, align: 'center'}], 13.2, {pad: 3});
+  if (!pends.length) row(pw.map(w => ({w, text: ''})), 27);
+  for (const t of pends) row([{w: pw[0], text: t.tarefa}, {w: pw[1], text: t.responsavel || '', align: 'center'}, {w: pw[2], text: t.prazo || '', align: 'center'}], 27);
+  y += GAP;
+  // VIII
+  section('VIII -', 'VALIDAÇÃO', 16.8 + 16.9 + 51);
+  box(L, y, W, 16.8, LIGHT); y += 16.8;
+  const vw = [170.2, 170, W - 340.2];
+  row([{w: vw[0], text: 'Consultor de Projetos', fill: LIGHT, align: 'center'}, {w: vw[1], text: 'Gerente Cliente', fill: LIGHT, align: 'center'}, {w: vw[2], text: 'Gerente do Projeto', fill: LIGHT, align: 'center'}], 16.9, {noBreak: true});
+  let x = L;
+  [p.consultor, p.gerenteCliente, p.gerenteProjeto].forEach((n, i) => {
+    box(x, y, vw[i], 51);
+    font(false, 9); doc.text(String(n || ''), x + vw[i] / 2, y + 17, {align: 'center'});
+    doc.setLineWidth(0.75); doc.line(x + 14, y + 33, x + vw[i] - 14, y + 33); doc.setLineWidth(0.5);
+    x += vw[i];
+  });
+  y += 51;
+  // rodapé
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); font(false, 8); doc.setTextColor(0, 0, 0);
+    doc.text('Revisão 00', L, 821.5);
+    doc.text(`Pág. ${i}/ ${n}`, 297.6, 821.5, {align: 'center'});
+    doc.text('FR.IC.SP.01', 545, 821.5, {align: 'right'});
+  }
+  return doc;
+}
+function pdfName(p) {
+  const code = (/(\d{3,})\s*$/.exec(p.cliente || '') || [])[1] || '';
+  const ds = [...new Set(daysOf(p.id).map(d => d.date))];
+  const byM = new Map();
+  for (const d of ds) { const k = d.slice(0, 7); if (!byM.has(k)) byM.set(k, []); byM.get(k).push(+d.slice(8)); }
+  const parts = [...byM.entries()].map(([k, arr]) => { const nums = arr.map(pad); const list = nums.length > 1 ? nums.slice(0, -1).join('_') + ' e ' + nums[nums.length - 1] : nums[0]; const mo = MN[+k.slice(5) - 1]; return `${list} de ${mo[0].toUpperCase() + mo.slice(1)} ${k.slice(0, 4)}`; });
+  const name = `FR.DCO.32. RTA ${code ? code + '_' : ''}${pName(p)}${parts.length ? '_' + parts.join(' - ') : ''}`;
+  return name.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 200) + '.pdf';
+}
+async function downloadPDF(p) {
+  const miss = missing(p);
+  const hint = $('#pdfHint');
+  const say = m => { toast(m); if (hint) { hint.hidden = false; hint.textContent = m; } };
+  let JsPDF;
+  try { JsPDF = await loadJsPDF(); } catch (e) { say('Não consegui carregar o gerador de PDF. Confira a internet e tente de novo.'); return; }
+  const doc = buildPDF(JsPDF, p), name = pdfName(p);
+  const blob = doc.output('blob');
+  if (downloads) {
+    try { await downloads.save({filename: name, data: blob}); say('PDF salvo: ' + name + (miss.length ? `. Atenção: ${miss.length} campos ainda vazios.` : '')); }
+    catch (e) { if (e && e.code === 'declined') say('Download cancelado.'); else if (e && e.code === 'rate_limited') say('Aguarde um instante e toque de novo.'); else say('Este aparelho não deixou salvar o arquivo aqui. Abra o app pelo navegador do computador.'); }
+    return;
+  }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); say('PDF gerado: ' + name); }
+  catch (e) { say('Não consegui baixar o PDF neste aparelho.'); }
+}
+
+/* ============ folhas ============ */
+function openSheet(html, onMount) {
+  const host = $('#sheetHost');
+  host.innerHTML = `<div class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  const bg = host.firstElementChild;
+  bg.addEventListener('click', e => { if (e.target === bg) closeSheet(); });
+  bg.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+  onMount && onMount(bg.querySelector('.sheet'));
+}
+function closeSheet() { if (micTarget && dict && dict.active()) dict.stop().catch(() => {}); micTarget = null; $('#sheetHost').innerHTML = ''; render(); }
+function armDelete(btn, fn) {
+  btn.onclick = () => {
+    if (btn.classList.contains('armed')) { fn(); return; }
+    btn.classList.add('armed'); const old = btn.textContent; btn.textContent = 'Toque de novo para excluir';
+    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = old; }, 3500);
+  };
+}
+const micSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function pickProjectSheet() {
+  const ps = S.projects.filter(p => !p.closedAt);
+  openSheet(`<h3>Registrar em qual projeto?</h3><div class="plist">${ps.map(p => `<button type="button" class="chip ${p.id === S.activeId ? 'on' : ''}" data-pp="${esc(p.id)}" style="padding:11px 14px;border-radius:12px">${esc(pName(p))}</button>`).join('') || '<div class="muted">Nenhum projeto em andamento.</div>'}</div>
+    <p class="small muted" style="margin:0">Para um projeto novo, diga "criar registro de atividades do projeto" e o nome.</p><div class="acts"><button type="button" class="btn" data-close>Fechar</button></div>`, sh => {
+    sh.addEventListener('click', e => { const b = e.target.closest('[data-pp]'); if (!b) return; S.activeId = b.dataset.pp; S.ask = null; persist(); closeSheet(); toast('Registrando em ' + pName(proj(S.activeId))); });
+  });
+}
+function projectSheet(pid) {
+  const p = proj(pid); if (!p) return;
+  const m = missing(p);
+  openSheet(`<h3>${esc(pName(p))}</h3><div class="small muted">${daysOf(p.id).length} dias registrados · ${m.length ? m.length + ' campos do RTA faltando' : 'RTA completo'}</div>
+    <div class="plist">
+      ${p.closedAt ? '' : `<button type="button" class="btn ${S.activeId === p.id ? '' : 'pri'}" id="psAct">${S.activeId === p.id ? 'Já é o projeto ativo' : 'Registrar neste projeto'}</button>`}
+      <button type="button" class="btn" id="psDays">Ver dias registrados</button>
+      <button type="button" class="btn" id="psRta">Abrir RTA e campos</button>
+      ${m.length ? '<button type="button" class="btn" id="psWiz">Completar campos falando</button>' : ''}
+      <button type="button" class="btn" id="psPdf">Baixar PDF</button>
+      <button type="button" class="btn" id="psClose">${p.closedAt ? 'Reabrir projeto' : 'Finalizar projeto'}</button>
+    </div>
+    <div class="acts"><button type="button" class="btn danger" id="psDel">Excluir projeto</button><button type="button" class="btn" data-close>Fechar</button></div>`, sh => {
+    const a = sh.querySelector('#psAct'); if (a) a.onclick = () => { S.activeId = p.id; S.ask = null; persist(); closeSheet(); location.hash = 'registrar'; };
+    sh.querySelector('#psDays').onclick = () => { selPid = p.id; closeSheet(); location.hash = 'dias'; };
+    sh.querySelector('#psRta').onclick = () => { selPid = p.id; closeSheet(); location.hash = 'rta'; };
+    const w = sh.querySelector('#psWiz'); if (w) w.onclick = () => wizard(p.id);
+    sh.querySelector('#psPdf').onclick = () => { downloadPDF(p); };
+    sh.querySelector('#psClose').onclick = () => { if (p.closedAt) { snapshot(); p.closedAt = null; persist(); closeSheet(); toast('Projeto reaberto'); } else wizard(p.id, true); };
+    armDelete(sh.querySelector('#psDel'), () => { snapshot(); S.projects = S.projects.filter(x => x.id !== pid); S.days = S.days.filter(d => d.projectId !== pid); if (S.activeId === pid) S.activeId = null; persist(); closeSheet(); toast('Projeto excluído. Diga "desfazer" se foi sem querer.'); });
+  });
+}
+function daySheet(did, pidNew) {
+  const d = did ? S.days.find(x => x.id === did) : null;
+  if (did && !d) return;
+  const p = proj(d ? d.projectId : pidNew);
+  openSheet(`<h3>${d ? 'Registro do dia' : 'Novo dia'}</h3><div class="small muted">${esc(pName(p))}</div>
+    <div class="field"><label for="dDate">Data</label><input type="date" id="dDate" value="${esc(d ? d.date : todayISO())}"></div>
+    <div class="field"><label for="dTxt">Atividades (texto que vai para o RTA)</label><textarea id="dTxt" rows="9">${esc(d ? d.text : '')}</textarea></div>
+    ${d && d.raw ? `<details><summary class="small muted">Ver o que foi ditado</summary><p class="small" style="white-space:pre-wrap">${esc(d.raw)}</p></details>` : ''}
+    <div class="btn-row"><button type="button" class="btn" id="dMic" ${dict ? '' : 'hidden'}>${micSvg} Ditar</button><button type="button" class="btn" id="dImp">Melhorar texto</button></div>
+    <div class="acts">${d ? '<button type="button" class="btn danger" id="dDel">Excluir dia</button>' : ''}<button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="dOk">Salvar</button></div>`, sh => {
+    const ta = sh.querySelector('#dTxt');
+    sh.querySelector('#dMic').onclick = () => micInto(ta, sh.querySelector('#dMic'));
+    sh.querySelector('#dImp').onclick = async ev => {
+      const b = ev.currentTarget; if (!ta.value.trim()) return;
+      b.disabled = true; b.textContent = 'Melhorando…';
+      try { ta.value = await aiImprove(ta.value); } catch (e) { toast('Não consegui falar com o Claude agora.'); }
+      b.disabled = false; b.textContent = 'Melhorar texto';
+    };
+    sh.querySelector('#dOk').onclick = () => {
+      const date = sh.querySelector('#dDate').value, text = ta.value.trim();
+      if (!date || !text) { toast('Preencha a data e o texto'); return; }
+      snapshot();
+      if (d) { const other = S.days.find(x => x !== d && x.projectId === d.projectId && x.date === date); if (other) { other.text += '\n\n' + text; S.days = S.days.filter(x => x !== d); } else { d.date = date; d.text = text; d.updatedAt = Date.now(); } }
+      else saveActivity(p, date, text, '');
+      persist(); closeSheet(); toast('Dia salvo');
+    };
+    const del = sh.querySelector('#dDel'); if (del) armDelete(del, () => { snapshot(); S.days = S.days.filter(x => x !== d); persist(); closeSheet(); toast('Dia excluído'); });
+  });
+}
+// Perguntas dos campos que faltam (na finalização ou quando ela quiser)
+function wizard(pid, finishing) {
+  const p = proj(pid); if (!p) return;
+  let queue = missing(p).map(f => f.k), i = 0;
+  const step = () => {
+    if (i >= queue.length) return done();
+    const f = fieldOf(queue[i]);
+    openSheet(`<h3>${finishing ? 'Finalizar' : 'Completar'} RTA · ${esc(pName(p))}</h3>
+      <div class="progress"><i style="width:${Math.round(i / queue.length * 100)}%"></i></div>
+      <div class="small muted">Pergunta ${i + 1} de ${queue.length}</div>
+      <div class="field"><label for="wTxt" style="font-size:15px;color:var(--ink)">${esc(f.q)}</label><textarea id="wTxt" rows="3" placeholder="${esc(f.ex ? 'Ex.: ' + f.ex : '')}"></textarea></div>
+      <div class="btn-row"><button type="button" class="btn" id="wMic" ${dict ? '' : 'hidden'}>${micSvg} Responder falando</button></div>
+      <p class="small muted" id="wMsg" style="margin:0"></p>
+      <div class="acts"><button type="button" class="btn ghost" data-close>Sair</button><button type="button" class="btn" id="wSkip">Pular</button><button type="button" class="btn pri" id="wOk">Salvar e seguir</button></div>`, sh => {
+      const ta = sh.querySelector('#wTxt'), msg = sh.querySelector('#wMsg');
+      sh.querySelector('#wMic').onclick = () => micInto(ta, sh.querySelector('#wMic'), () => sh.querySelector('#wOk').click());
+      sh.querySelector('#wSkip').onclick = () => { i++; step(); };
+      sh.querySelector('#wOk').onclick = async ev => {
+        const text = ta.value.trim(); if (!text) { i++; step(); return; }
+        const b = ev.currentTarget; b.disabled = true; msg.textContent = sample ? 'Entendendo a resposta…' : '';
+        snapshot();
+        let changed = [];
+        if (sample) { try { const r = await aiInterpret(text, p, f.k); if (r) { changed = applyFields(p, r); if (r.atividade && !filled(p, f.k)) changed = changed.concat(applyRaw(p, f.k, text)); } } catch (e) {} }
+        if (!filled(p, f.k)) changed = changed.concat(applyRaw(p, f.k, text));
+        persist();
+        queue = queue.filter((k, j) => j <= i || !filled(p, k));
+        i++; toast('Salvo: ' + [...new Set(changed)].join(', ')); step();
+      };
+      setTimeout(() => ta.focus(), 60);
+    });
+  };
+  const done = () => {
+    const m = missing(p);
+    openSheet(`<h3>${m.length ? 'Quase lá' : 'RTA completo'}</h3>
+      <p style="margin:0">${m.length ? `Ainda ficaram vazios: ${esc(m.map(f => f.label).join(', '))}. Você pode completar depois na aba RTA ou gerar o PDF assim mesmo.` : `Todos os campos de ${esc(pName(p))} estão preenchidos.`}</p>
+      <div class="acts"><button type="button" class="btn" data-close>Fechar</button>${finishing && !p.closedAt ? '<button type="button" class="btn" id="fClose">Marcar como finalizado</button>' : ''}<button type="button" class="btn pri" id="fPdf">Baixar PDF</button></div>`, sh => {
+      const c = sh.querySelector('#fClose'); if (c) c.onclick = () => { snapshot(); p.closedAt = todayISO(); if (S.activeId === p.id) S.activeId = null; S.log.push({id: uid(), at: Date.now(), q: 'Finalizar projeto', a: `${pName(p)} foi finalizado. Ele continua na aba Projetos, em Finalizados.`, kind: 'ok', undo: true}); persist(); closeSheet(); toast('Projeto finalizado'); };
+      sh.querySelector('#fPdf').onclick = () => downloadPDF(p);
+    });
+  };
+  if (!queue.length) done(); else step();
+}
+
+/* ============ backup ============ */
+$('#bkCopy').onclick = () => {
+  const data = JSON.stringify({app: 'minha-rta', ...S, log: []});
+  const fallback = () => openSheet(`<h3>Backup</h3><p class="small muted" style="margin:0">Selecione todo o texto e copie.</p><div class="field"><label for="bkTxt">Dados</label><textarea id="bkTxt" rows="8" readonly></textarea></div><div class="acts"><button type="button" class="btn pri" data-close>Fechar</button></div>`, sh => { const ta = sh.querySelector('#bkTxt'); ta.value = data; setTimeout(() => ta.select(), 60); });
+  try { navigator.clipboard.writeText(data).then(() => toast('Backup copiado'), fallback); } catch (e) { fallback(); }
+};
+$('#bkRestore').onclick = () => {
+  openSheet(`<h3>Restaurar backup</h3><p class="small muted" style="margin:0">Cole o texto copiado em "Copiar backup". Os dados atuais serão substituídos.</p><div class="field"><label for="bkIn">Backup</label><textarea id="bkIn" rows="8"></textarea></div><div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="bkGo">Restaurar</button></div>`, sh => {
+    sh.querySelector('#bkGo').onclick = () => {
+      let d; try { d = JSON.parse(sh.querySelector('#bkIn').value); } catch (e) { toast('Esse texto não é um backup válido'); return; }
+      if (!d || d.app !== 'minha-rta') { toast('Esse texto não é um backup do Minha RTA'); return; }
+      snapshot(); const log = S.log; delete d.app; S = migrate(d); S.log = log;
+      persist(); closeSheet(); toast('Backup restaurado');
+    };
+  });
+};
+
+/* ============ navegação ============ */
+const VIEWS = ['registrar', 'projetos', 'dias', 'rta'];
+function go() {
+  const h = location.hash.replace('#', '');
+  view = VIEWS.includes(h) ? h : 'registrar';
+  for (const v of VIEWS) $('#v-' + v).hidden = v !== view;
+  document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.v === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (view === 'dias' || view === 'rta') { const a = active(); if (a && !selPid) selPid = a.id; }
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', go);
+
+/* ============ composer e voz ============ */
+const cmdEl = $('#cmd');
+function autoGrow() { cmdEl.style.height = 'auto'; cmdEl.style.height = Math.min(cmdEl.scrollHeight, 220) + 'px'; }
+cmdEl.addEventListener('input', autoGrow);
+cmdEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#cmdForm').requestSubmit(); } });
+let lastVoice = false;
+$('#cmdForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = cmdEl.value; if (!v.trim()) return;
+  cmdEl.value = ''; autoGrow();
+  const voice = lastVoice; lastVoice = false;
+  runCommand(v, voice);
+});
+
+let dict = null, tts = null, downloads = null, heard = '';
+let micTarget = null; // {el, btn, onDone} quando o ditado vai para uma folha
+function webSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  let rec = null, st = 'idle', want = false, interim = '', gotAny = false, restarts = 0, startedAt = 0, timer = null;
+  const hp = [], hf = [], hs = [];
+  const emit = (arr, x) => arr.forEach(f => { try { f(x); } catch (e) {} });
+  const set = (s, reason) => { st = s; emit(hs, reason ? {state: s, reason} : {state: s}); };
+  const flushInterim = () => { const t = interim.trim(); interim = ''; if (t) emit(hf, {text: ' ' + t}); emit(hp, {text: ''}); };
+  // Ditado longo: para sozinho com 4 s de silêncio depois de falar, ou 10 s sem ouvir nada.
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if (want) stop(); }, gotAny ? 4000 : 10000); };
+  function begin() {
+    const r = new SR();
+    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = true;
+    let sent = 0;
+    r.onstart = () => { if (st !== 'listening') set('listening'); arm(); };
+    r.onresult = e => {
+      let int = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i], tx = res[0] ? res[0].transcript : '';
+        if (res.isFinal) { if (i >= sent && tx.trim()) { emit(hf, {text: ' ' + tx.trim()}); sent = i + 1; } }
+        else int += tx;
+      }
+      interim = int; gotAny = true; emit(hp, {text: int.trim()}); arm();
+    };
+    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') want = false; };
+    r.onend = () => {
+      if (rec !== r) return;
+      rec = null;
+      if (want && restarts < 20 && Date.now() - startedAt < 600000) { restarts++; try { rec = begin(); rec.start(); return; } catch (err) { rec = null; } }
+      clearTimeout(timer); want = false; flushInterim();
+      set('idle', gotAny ? 'stopped' : 'no_speech');
+    };
+    return r;
+  }
+  function stop() {
+    want = false; clearTimeout(timer);
+    if (rec) { try { rec.stop(); } catch (e) { rec = null; flushInterim(); set('idle', gotAny ? 'stopped' : 'no_speech'); } }
+    else if (st !== 'idle') set('idle', 'stopped');
+    return Promise.resolve();
+  }
+  return {
+    start() {
+      return new Promise((res, rej) => {
+        if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+        want = true; interim = ''; gotAny = false; restarts = 0; startedAt = Date.now();
+        set('starting');
+        try { rec = begin(); rec.start(); res(); }
+        catch (err) { rec = null; want = false; set('idle', 'error'); rej({code: 'unavailable'}); }
+      });
+    },
+    stop, active() { return st !== 'idle'; },
+    onPartial(f) { hp.push(f); }, onFinal(f) { hf.push(f); }, onState(f) { hs.push(f); }
+  };
+}
+function webTts() {
+  if (!('speechSynthesis' in window)) return null;
+  return {speak(text) { return new Promise(r => { const u = new SpeechSynthesisUtterance(text); u.lang = 'pt-BR'; u.onend = r; u.onerror = r; speechSynthesis.cancel(); speechSynthesis.speak(u); }); }};
+}
+let lastPartial = '', tick = null;
+function startMic() {
+  if (!dict) return;
+  if (dict.active()) { dict.stop().catch(() => {}); return; }
+  micTarget = null;
+  heard = cmdEl.value ? cmdEl.value + ' ' : ''; lastPartial = '';
+  dict.start({language: 'pt-BR'}).catch(err => {
+    if (err && err.code === 'not_granted') { $('#micBtn').hidden = true; $('#voiceBar').hidden = true; $('#micHint').textContent = 'Microfone não autorizado. Libere o microfone no navegador ou use o microfone do teclado.'; }
+  });
+}
+function micInto(el, btn, onDone) {
+  if (!dict) return;
+  if (dict.active()) { dict.stop().catch(() => {}); return; }
+  micTarget = {el, btn, onDone, base: el.value ? el.value.trim() + ' ' : ''};
+  heard = ''; lastPartial = '';
+  dict.start({language: 'pt-BR'}).catch(() => { micTarget = null; toast('Não consegui abrir o microfone.'); });
+}
+function setupMic() {
+  const btn = $('#micBtn'), bar = $('#voiceBar'), vText = $('#vText'), vTime = $('#vTime'), hint = $('#micHint');
+  const baseHint = 'Toque no microfone e fale à vontade. Quando parar de falar, eu registro sozinho; ou toque de novo para enviar na hora.';
+  if (!dict) { btn.hidden = true; hint.innerHTML = '<b>Para falar:</b> toque na caixa de texto acima e use o <b>microfone do teclado</b> do celular (no iPhone, fica no canto de baixo do teclado). Quando terminar, toque na seta para registrar.'; return; }
+  btn.hidden = false; hint.textContent = baseHint;
+  const showText = () => {
+    const txt = (heard + ' ' + lastPartial).replace(/\s+/g, ' ').trim();
+    if (micTarget) { micTarget.el.value = (micTarget.base + txt).trim(); return; }
+    if (txt) { vText.textContent = txt.length > 90 ? '…' + txt.slice(-90) : txt; vText.classList.add('said'); }
+  };
+  dict.onPartial(({text}) => { lastPartial = text || ''; if (text) showText(); });
+  dict.onFinal(({text}) => { heard += text; lastPartial = ''; if (!micTarget) { cmdEl.value = heard.replace(/^\s+/, ''); autoGrow(); } showText(); });
+  dict.onState(({state, reason}) => {
+    const on = state !== 'idle';
+    if (micTarget) {
+      micTarget.btn.classList.toggle('pri', on);
+      if (!micTarget.label) micTarget.label = micTarget.btn.lastChild.textContent;
+      micTarget.btn.lastChild.textContent = on ? ' Ouvindo… toque para parar' : micTarget.label;
+      if (!on) {
+        if (lastPartial.trim()) { heard += ' ' + lastPartial.trim(); lastPartial = ''; showText(); }
+        const t = micTarget; micTarget = null;
+        if (t.el.value.trim() && t.onDone && reason !== 'error' && reason !== 'not_granted') t.onDone();
+      }
+      return;
+    }
+    btn.classList.toggle('starting', state === 'starting');
+    btn.classList.toggle('live', state === 'listening' || state === 'finishing');
+    btn.setAttribute('aria-label', on ? 'Parar e enviar' : 'Falar');
+    if (state === 'starting') { bar.hidden = false; vText.classList.remove('said'); vText.textContent = 'Abrindo o microfone…'; vTime.textContent = ''; }
+    if (state === 'listening') {
+      bar.hidden = false;
+      if (!vText.classList.contains('said')) vText.textContent = S.ask ? 'Pode responder' : 'Pode falar';
+      if (!tick) { const t0 = Date.now(); tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); vTime.textContent = Math.floor(s / 60) + ':' + pad(s % 60); }, 500); }
+    }
+    if (!on) {
+      clearInterval(tick); tick = null; bar.hidden = true;
+      if (lastPartial.trim()) { heard += ' ' + lastPartial.trim(); lastPartial = ''; cmdEl.value = heard.replace(/^\s+/, ''); autoGrow(); }
+      if (cmdEl.value.trim() && reason !== 'not_granted' && reason !== 'error') { hint.textContent = baseHint; lastVoice = true; $('#cmdForm').requestSubmit(); }
+      else if (reason === 'no_speech') hint.textContent = 'Não ouvi nada. Toque no microfone, espere aparecer "Pode falar" e fale.';
+    }
+  });
+  btn.addEventListener('click', startMic);
+}
+
+/* ============ Claude fora do claude.ai (app instalado) ============ */
+// Com uma chave da API guardada só neste aparelho, a melhoria formal do texto funciona também no app instalado.
+const KEY_LS = 'minha-rta-key';
+async function apiSample(key) {
+  const mod = await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.11.0/+esm');
+  const Anthropic = mod.default || mod.Anthropic;
+  const client = new Anthropic({apiKey: key, dangerouslyAllowBrowser: true});
+  const ask = async prompt => {
+    const r = await client.beta.messages.create({
+      model: 'claude-opus-5-5', max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      messages: [{role: 'user', content: prompt}]
+    });
+    if (r.stop_reason === 'refusal') throw {code: 'refused'};
+    return r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  };
+  const f = async prompt => ({text: await ask(prompt), truncated: false});
+  f.json = async prompt => { const t = await ask(prompt + '\n\nResponda apenas com o JSON, sem texto antes ou depois.'); const m = /\{[\s\S]*\}/.exec(t); return m ? JSON.parse(m[0]) : null; };
+  return f;
+}
+function setupKey() {
+  const box = $('#keyBox'), inp = $('#setKey'), st = $('#keyStatus');
+  box.hidden = false;
+  let k = ''; try { k = localStorage.getItem(KEY_LS) || ''; } catch (e) {}
+  inp.value = k;
+  const show = () => { st.textContent = sample ? 'Melhoria formal do texto ligada neste aparelho.' : 'Sem chave: o texto ditado é guardado só com ajustes simples. A chave fica só neste aparelho.'; };
+  const load = async key => { sample = null; if (key) { try { sample = await apiSample(key); } catch (e) { sample = null; st.textContent = 'Não consegui carregar o Claude. Confira a internet.'; return; } } show(); };
+  inp.addEventListener('change', () => { const v = inp.value.trim(); try { if (v) localStorage.setItem(KEY_LS, v); else localStorage.removeItem(KEY_LS); } catch (e) {} load(v); toast(v ? 'Chave salva neste aparelho' : 'Chave removida'); });
+  load(k);
+}
+
+/* ============ início ============ */
+go();
+autoGrow();
+(async () => {
+  const c = window.claude;
+  if (!c || typeof c.use !== 'function') {
+    setSync('local'); dict = webSpeech(); tts = webTts(); setupMic(); setupKey();
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    return;
+  }
+  setSync('wait');
+  const [db, user, d, t, smp, dl] = await Promise.all(['db', 'user', 'dictation', 'tts', 'sample', 'downloads'].map(n => c.use(n).catch(() => null)));
+  dict = d; tts = t; sample = smp; downloads = dl; setupMic();
+  if (!db || !user) { setSync('local'); return; }
+  let id = null; try { id = await user.id(); } catch (e) {}
+  if (!id) { setSync('local'); return; }
+  try {
+    const ref = db.doc('data/users/' + id + '/minha-rta');
+    const snap = await Promise.race([ref.get(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+    dbRef = ref;
+    if (snap.exists) {
+      const remote = migrate(clone(snap.data()));
+      if ((remote.updatedAt || 0) >= (S.updatedAt || 0)) { S = remote; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} render(); setSync('ok'); }
+      else { dirty = true; flush(); }
+    } else if (S.projects.length) { dirty = true; flush(); }
+    else setSync('ok');
+  } catch (e) { setSync('err'); }
+})();
+}
+</script>
+</body></html>
