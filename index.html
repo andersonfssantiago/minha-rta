@@ -1167,21 +1167,33 @@ $('#cmdForm').addEventListener('submit', e => {
 
 let dict = null, tts = null, downloads = null, heard = '';
 let micTarget = null; // {el, btn, onDone} quando o ditado vai para uma folha
+// iPhone/iPad (inclui iPad que se apresenta como Mac).
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function webSpeech() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
-  let rec = null, st = 'idle', want = false, interim = '', gotAny = false, restarts = 0, startedAt = 0, timer = null;
+  let rec = null, st = 'idle', want = false, interim = '', gotAny = false, restarts = 0, startedAt = 0, timer = null, pendingStart = null, watchdog = null, heardAt = 0;
   const hp = [], hf = [], hs = [];
   const emit = (arr, x) => arr.forEach(f => { try { f(x); } catch (e) {} });
   const set = (s, reason) => { st = s; emit(hs, reason ? {state: s, reason} : {state: s}); };
   const flushInterim = () => { const t = interim.trim(); interim = ''; if (t) emit(hf, {text: ' ' + t}); emit(hp, {text: ''}); };
-  // Ditado longo: para sozinho com 4 s de silêncio depois de falar, ou 10 s sem ouvir nada.
+  // Para sozinho: 4000 ms de silêncio depois de falar, ou 10000 ms sem ouvir nada.
   const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if (want) stop(); }, gotAny ? 4000 : 10000); };
+  // Encerra de vez o reconhecimento atual, mesmo que o iPhone não avise o fim.
+  const kill = r => { if (!r) return; r.onstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) {} };
+  const finish = reason => {
+    clearTimeout(timer); clearTimeout(watchdog); want = false;
+    const r = rec; rec = null; kill(r);
+    flushInterim();
+    if (pendingStart) { pendingStart.rej({code: 'unavailable'}); pendingStart = null; }
+    if (st !== 'idle') set('idle', reason || (gotAny ? 'stopped' : 'no_speech'));
+  };
   function begin() {
     const r = new SR();
-    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = true;
+    // No iPhone o modo contínuo trava a partir da segunda vez: lá ouvimos frase a frase e emendamos.
+    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = !IS_IOS; r.maxAlternatives = 1;
     let sent = 0;
-    r.onstart = () => { if (st !== 'listening') set('listening'); arm(); };
+    r.onstart = () => { if (pendingStart) { pendingStart.res(); pendingStart = null; } if (st !== 'listening') set('listening'); arm(); };
     r.onresult = e => {
       let int = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -1189,40 +1201,60 @@ function webSpeech() {
         if (res.isFinal) { if (i >= sent && tx.trim()) { emit(hf, {text: ' ' + tx.trim()}); sent = i + 1; } }
         else int += tx;
       }
-      interim = int; gotAny = true; emit(hp, {text: int.trim()}); arm();
+      interim = int; gotAny = true; heardAt = Date.now();
+      emit(hp, {text: int.trim()});
+      arm();
     };
-    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') want = false; };
+    r.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        want = false;
+        if (pendingStart) { pendingStart.rej({code: 'not_granted'}); pendingStart = null; }
+      }
+    };
     r.onend = () => {
       if (rec !== r) return;
       rec = null;
-      if (want && restarts < 20 && Date.now() - startedAt < 600000) { restarts++; try { rec = begin(); rec.start(); return; } catch (err) { rec = null; } }
-      clearTimeout(timer); want = false; flushInterim();
-      set('idle', gotAny ? 'stopped' : 'no_speech');
+      // Ainda queremos ouvir (pausa entre frases ou fim prematuro do iPhone): abre de novo.
+      if (want && restarts < 40 && Date.now() - startedAt < 600000) {
+        restarts++;
+        flushInterim();
+        try { rec = begin(); rec.start(); return; } catch (err) { rec = null; }
+      }
+      finish();
     };
     return r;
   }
   function stop() {
     want = false; clearTimeout(timer);
-    if (rec) { try { rec.stop(); } catch (e) { rec = null; flushInterim(); set('idle', gotAny ? 'stopped' : 'no_speech'); } }
-    else if (st !== 'idle') set('idle', 'stopped');
+    if (rec) {
+      try { rec.stop(); } catch (e) { finish(); return Promise.resolve(); }
+      // Se o fim não chegar logo (acontece no iPhone), encerra à força para o próximo toque funcionar.
+      clearTimeout(watchdog); watchdog = setTimeout(() => finish(), 1500);
+    } else if (st !== 'idle') finish('stopped');
     return Promise.resolve();
   }
   return {
     start() {
       return new Promise((res, rej) => {
-        if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
-        want = true; interim = ''; gotAny = false; restarts = 0; startedAt = Date.now();
+        // Limpa qualquer sessão anterior e qualquer fala em andamento antes de abrir o microfone.
+        clearTimeout(watchdog); clearTimeout(timer);
+        const old = rec; rec = null; kill(old);
+        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+        want = true; interim = ''; gotAny = false; restarts = 0; startedAt = Date.now(); heardAt = 0;
+        pendingStart = {res, rej};
         set('starting');
-        try { rec = begin(); rec.start(); res(); }
-        catch (err) { rec = null; want = false; set('idle', 'error'); rej({code: 'unavailable'}); }
+        try { rec = begin(); rec.start(); }
+        catch (err) { rec = null; want = false; pendingStart = null; set('idle', 'error'); rej({code: 'unavailable'}); }
       });
     },
-    stop, active() { return st !== 'idle'; },
+    stop,
+    active() { return st !== 'idle'; },
     onPartial(f) { hp.push(f); }, onFinal(f) { hf.push(f); }, onState(f) { hs.push(f); }
   };
 }
 function webTts() {
-  if (!('speechSynthesis' in window)) return null;
+  // No iPhone, a voz do aparelho toma o áudio e o microfone deixa de ouvir nas vezes seguintes: lá o app não fala.
+  if (IS_IOS || !('speechSynthesis' in window)) return null;
   return {speak(text) { return new Promise(r => { const u = new SpeechSynthesisUtterance(text); u.lang = 'pt-BR'; u.onend = r; u.onerror = r; speechSynthesis.cancel(); speechSynthesis.speak(u); }); }};
 }
 let lastPartial = '', tick = null;
