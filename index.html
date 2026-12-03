@@ -416,6 +416,8 @@ function localDate(text) {
   if (m) { const mo = m[2] ? MONTHS[m[2]] : +t.slice(5, 7); let d = `${t.slice(0, 4)}-${pad(mo)}-${pad(+m[1])}`; if (d > t) d = m[2] ? `${+t.slice(0, 4) - 1}${d.slice(4)}` : iso(new Date(+t.slice(0, 4), mo - 2, +m[1])); return d; }
   return null;
 }
+// Palavras que o ditado erra sempre: "pepe" vira PEP (Prontuário Eletrônico do Paciente).
+const fixVocab = s => String(s ?? '').replace(/(?<![\p{L}\p{N}])pep[eê](?![\p{L}\p{N}])/giu, 'PEP');
 function tidy(text) {
   let s = String(text || '').replace(/\s+/g, ' ').trim();
   s = s.replace(/\b(né|tipo assim|aí|então assim|ahn|hum|é\.\.\.)\b[,]?\s*/gi, '').replace(/\s+([,.;:])/g, '$1').trim();
@@ -448,7 +450,7 @@ Texto ditado (transcrição de voz, pode ter erros):
 """${String(text).replace(/"""/g, '')}"""
 
 Tarefas:
-1. "atividade": se o texto descreve atividades realizadas no atendimento, reescreva em português formal, no estilo de relatório técnico de consultoria: impessoal, frases completas, pretérito, sem marcas de fala ("né", "aí", "tipo", "então"), sem repetições, com pontuação correta e termos técnicos bem escritos (Golive, Beira Leito, PDA, Operação Assistida, PEP, Soul MV). Não invente fatos e não omita informações. Um parágrafo, ou dois se houver assuntos bem distintos. Se não houver atividade no texto, null.
+1. "atividade": se o texto descreve atividades realizadas no atendimento, reescreva em português formal, no estilo de relatório técnico de consultoria: impessoal, frases completas, pretérito, sem marcas de fala ("né", "aí", "tipo", "então"), sem repetições, com pontuação correta e termos técnicos bem escritos (Golive, Beira Leito, PDA, Operação Assistida, Soul MV; "pepe" é sempre a sigla PEP). Não invente fatos e não omita informações. Um parágrafo, ou dois se houver assuntos bem distintos. Se não houver atividade no texto, null.
    Exemplo do estilo: "Rotina de acompanhamento em Golive. Apoio nas configurações de limites de horários para alguns setores e esclarecimento de dúvidas remanescentes sobre a checagem de medicamentos atrasados, medicamentos em gotas, mililitro e dupla checagem. Após esse acompanhamento inicial, as checagens dos demais horários do dia seguiram sem necessidade de intervenção."
 2. "data": dia a que as atividades se referem, só se ela disser (ontem, dia 12, segunda passada...), em AAAA-MM-DD; senão null.
 3. "campos": só dados do RTA ditos explicitamente: "cliente" (nome e código do cliente, ex.: "Casa de Menino Jesus de Praga - 3013"), "projeto" (nome oficial do projeto), "cidade", "estado" (sigla da UF, ex.: RS), "tipos" (lista só com nomes exatos de: ${TIPOS_FLAT.join(' | ')}), "outros" (texto curto em maiúsculas para o tipo Outros, ex.: "GOLIVE/ OP ASSISTIDA"; Golive e operação assistida vão em Outros), "expectativa" (expectativa do cliente com relação à solução, em texto formal), "carga" (carga horária prevista, ex.: "24 horas"), "consultor", "gerenteCliente", "gerenteProjeto" (nomes com iniciais maiúsculas), "inicio" e "termino" (período do levantamento, AAAA-MM-DD).
@@ -470,7 +472,7 @@ Informações ditadas para ACRESCENTAR (transcrição de voz, pode ter erros):
 """${String(addition).replace(/"""/g, '')}"""
 
 Devolva o registro completo do dia com as novas informações incorporadas no ponto que fizer mais sentido, em português formal, no estilo de relatório técnico (impessoal, pretérito, frases completas, sem marcas de fala, termos técnicos bem escritos). Mantenha todo o conteúdo atual, sem inventar nada. Um parágrafo, ou dois se os assuntos forem bem distintos. Responda só com o texto final, sem aspas nem comentários.`, {modelTier: 'default'});
-  return String(r && r.text || '').trim() || ((existing ? existing.trim() + '\n\n' : '') + tidy(addition));
+  return fixVocab(String(r && r.text || '').trim() || ((existing ? existing.trim() + '\n\n' : '') + tidy(addition)));
 }
 async function aiEdit(existing, instruction) {
   const r = await sample(`Você edita o registro diário de um RTA (Relatório Técnico de Atendimento) de implantação de sistemas hospitalares MV.
@@ -481,12 +483,12 @@ Pedido de correção (transcrição de voz, pode ter erros):
 """${String(instruction).replace(/"""/g, '')}"""
 
 Aplique a correção pedida e devolva o registro completo, em português formal no estilo de relatório técnico. Não mude o que não foi pedido e não invente nada. Responda só com o texto final, sem aspas nem comentários.`, {modelTier: 'default'});
-  return String(r && r.text || '').trim();
+  return fixVocab(String(r && r.text || '').trim());
 }
 async function aiImprove(text) {
   if (!sample) return tidy(text);
   const r = await sample(`Reescreva o texto abaixo em português formal, no estilo de relatório técnico de consultoria de implantação de sistemas hospitalares MV: impessoal, frases completas, pretérito, sem marcas de fala, sem repetições e com termos técnicos bem escritos. Não invente fatos e não omita informações. Responda só com o texto reescrito, sem aspas nem comentários.\n\n"""${String(text).replace(/"""/g, '')}"""`, {modelTier: 'default'});
-  return String(r && r.text || '').trim() || tidy(text);
+  return fixVocab(String(r && r.text || '').trim() || tidy(text));
 }
 
 /* ============ aplicar respostas ============ */
@@ -495,7 +497,7 @@ function applyFields(p, r) {
   const changed = [];
   const c = r && r.campos && typeof r.campos === 'object' ? r.campos : {};
   for (const k of ['cliente', 'projeto', 'cidade', 'estado', 'expectativa', 'carga', 'consultor', 'gerenteCliente', 'gerenteProjeto']) {
-    const v = c[k]; if (typeof v === 'string' && v.trim()) { p[k] = v.trim(); changed.push(fieldOf(k).label); if (k === 'carga') p.cargaNA = false; }
+    const v = c[k]; if (typeof v === 'string' && v.trim()) { p[k] = fixVocab(v.trim()); changed.push(fieldOf(k).label); if (k === 'carga') p.cargaNA = false; }
   }
   if (Array.isArray(c.tipos) && c.tipos.length) {
     const ts = [...new Set(c.tipos.map(canonTipo).filter(Boolean))];
@@ -504,7 +506,7 @@ function applyFields(p, r) {
   if (typeof c.outros === 'string' && c.outros.trim()) { p.outros = c.outros.trim(); if (!p.tipos.includes('Outros')) p.tipos.push('Outros'); if (!changed.includes('Tipo de atendimento')) changed.push('Tipo de atendimento'); }
   if (okD(c.inicio)) { p.inicio = c.inicio; changed.push('Início'); }
   if (okD(c.termino)) { p.termino = c.termino; changed.push('Término'); }
-  if (Array.isArray(r.pendencias)) for (const x of r.pendencias) if (x && x.tarefa) { p.pendencias.push({tarefa: String(x.tarefa).trim(), responsavel: String(x.responsavel || '').trim(), prazo: String(x.prazo || '').trim()}); p.pendNA = false; if (!changed.includes('Pendências')) changed.push('Pendências'); }
+  if (Array.isArray(r.pendencias)) for (const x of r.pendencias) if (x && x.tarefa) { p.pendencias.push({tarefa: fixVocab(String(x.tarefa).trim()), responsavel: String(x.responsavel || '').trim(), prazo: String(x.prazo || '').trim()}); p.pendNA = false; if (!changed.includes('Pendências')) changed.push('Pendências'); }
   if (Array.isArray(r.tabelas)) for (const x of r.tabelas) if (x && x.tabela) { p.tabelas.push({tabela: String(x.tabela).trim(), revisar: !!x.revisar, cadastrar: !!x.cadastrar, obs: String(x.observacao || '').trim()}); p.tabelasNA = false; if (!changed.includes('Tabelas')) changed.push('Tabelas'); }
   if (Array.isArray(r.nenhuma)) for (const k of r.nenhuma) { const f = fieldOf(k); if (f && f.na && !filled(p, k)) { p[f.na] = true; changed.push(f.label + ' (nenhuma)'); } }
   return changed;
@@ -621,7 +623,7 @@ async function execute(text, viaVoice) {
   let formal = null, date = null, changed = [];
   if (r) {
     changed = applyFields(cur, r);
-    if (r.atividade && String(r.atividade).trim()) { formal = String(r.atividade).trim(); date = okD(r.data) || localDate(text) || todayISO(); }
+    if (r.atividade && String(r.atividade).trim()) { formal = fixVocab(String(r.atividade).trim()); date = okD(r.data) || localDate(text) || todayISO(); }
     if (askK && !changed.length && !formal) changed = applyRaw(cur, askK, text);
   } else if (askK) {
     changed = applyRaw(cur, askK, text);
@@ -660,7 +662,7 @@ function startAsk(pid, k) {
 /* ============ conversa ============ */
 const pending = new Map();
 async function runCommand(text, viaVoice) {
-  text = String(text || '').trim(); if (!text) return;
+  text = fixVocab(String(text || '').trim()); if (!text) return;
   const entry = {id: uid(), at: Date.now(), q: text, a: 'Registrando…', kind: 'wait'};
   S.log.push(entry); renderLog();
   let r;
@@ -1134,7 +1136,7 @@ function daySheet(did, pidNew) {
       b.disabled = false; b.textContent = 'Melhorar texto';
     };
     sh.querySelector('#dOk').onclick = () => {
-      const date = sh.querySelector('#dDate').value, text = ta.value.trim();
+      const date = sh.querySelector('#dDate').value, text = fixVocab(ta.value.trim());
       if (!date || !text) { toast('Preencha a data e o texto'); return; }
       snapshot();
       if (d) { const other = S.days.find(x => x !== d && x.projectId === d.projectId && x.date === date); if (other) { other.text += '\n\n' + text; S.days = S.days.filter(x => x !== d); } else { d.date = date; d.text = text; d.updatedAt = Date.now(); } }
@@ -1155,7 +1157,7 @@ function addSheet(did) {
     const ta = sh.querySelector('#aTxt');
     sh.querySelector('#aMic').onclick = () => micInto(ta, sh.querySelector('#aMic'));
     sh.querySelector('#aOk').onclick = async ev => {
-      const add = ta.value.trim(); if (!add) { toast('Escreva ou fale o que acrescentar'); return; }
+      const add = fixVocab(ta.value.trim()); if (!add) { toast('Escreva ou fale o que acrescentar'); return; }
       const b = ev.currentTarget; b.disabled = true; sh.querySelector('#aMsg').textContent = 'Juntando ao registro…';
       let nt; try { nt = await aiMerge(d.text, add); } catch (e) { nt = d.text.trim() + '\n\n' + tidy(add); }
       snapshot(); d.text = nt; d.raw = (d.raw ? d.raw + '\n\n' : '') + add; d.updatedAt = Date.now();
@@ -1182,7 +1184,7 @@ function wizard(pid, finishing) {
       sh.querySelector('#wMic').onclick = () => micInto(ta, sh.querySelector('#wMic'), () => sh.querySelector('#wOk').click());
       sh.querySelector('#wSkip').onclick = () => { i++; step(); };
       sh.querySelector('#wOk').onclick = async ev => {
-        const text = ta.value.trim(); if (!text) { i++; step(); return; }
+        const text = fixVocab(ta.value.trim()); if (!text) { i++; step(); return; }
         const b = ev.currentTarget; b.disabled = true; msg.textContent = sample ? 'Entendendo a resposta…' : '';
         snapshot();
         let changed = [];
