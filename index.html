@@ -674,6 +674,7 @@ function applyReply(entry, r, viaVoice) {
   if (r.actions && r.actions.length) pending.set(entry.id, r.actions); else pending.delete(entry.id);
   persist(); render();
   if (viaVoice && tts) tts.speak(r.text.split('\n')[0], {language: 'pt-BR'}).catch(() => {});
+  if (viaVoice && needsReset() && r.kind !== 'wait') setTimeout(() => { if (!$('#sheetHost').firstElementChild && !cmdEl.value.trim() && !(dict && dict.active())) softReload({msg: 'Registrado. Microfone pronto para a próxima.'}); }, 2500);
 }
 function renderLog() {
   const el = $('#log');
@@ -1128,7 +1129,7 @@ function daySheet(did, pidNew) {
     <div class="btn-row"><button type="button" class="btn" id="dMic" ${dict ? '' : 'hidden'}>${micSvg} Ditar</button><button type="button" class="btn" id="dImp">Melhorar texto</button></div>
     <div class="acts">${d ? '<button type="button" class="btn danger" id="dDel">Excluir dia</button>' : ''}<button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="dOk">Salvar</button></div>`, sh => {
     const ta = sh.querySelector('#dTxt');
-    sh.querySelector('#dMic').onclick = () => micInto(ta, sh.querySelector('#dMic'));
+    sh.querySelector('#dMic').onclick = () => micInto(ta, sh.querySelector('#dMic'), null, {type: 'day', id: did || null, pid: p.id, date: sh.querySelector('#dDate').value});
     sh.querySelector('#dImp').onclick = async ev => {
       const b = ev.currentTarget; if (!ta.value.trim()) return;
       b.disabled = true; b.textContent = 'Melhorando…';
@@ -1155,7 +1156,7 @@ function addSheet(did) {
     <p class="small muted" id="aMsg" style="margin:0">${sample ? 'O Claude junta ao texto do dia em linguagem formal.' : ''}</p>
     <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="aOk">Adicionar</button></div>`, sh => {
     const ta = sh.querySelector('#aTxt');
-    sh.querySelector('#aMic').onclick = () => micInto(ta, sh.querySelector('#aMic'));
+    sh.querySelector('#aMic').onclick = () => micInto(ta, sh.querySelector('#aMic'), null, {type: 'add', id: d.id});
     sh.querySelector('#aOk').onclick = async ev => {
       const add = fixVocab(ta.value.trim()); if (!add) { toast('Escreva ou fale o que acrescentar'); return; }
       const b = ev.currentTarget; b.disabled = true; sh.querySelector('#aMsg').textContent = 'Juntando ao registro…';
@@ -1167,9 +1168,10 @@ function addSheet(did) {
   });
 }
 // Perguntas dos campos que faltam (na finalização ou quando ela quiser)
-function wizard(pid, finishing) {
+function wizard(pid, finishing, startK) {
   const p = proj(pid); if (!p) return;
   let queue = missing(p).map(f => f.k), i = 0;
+  if (startK && queue.includes(startK)) queue = [startK, ...queue.filter(k => k !== startK)];
   const step = () => {
     if (i >= queue.length) return done();
     const f = fieldOf(queue[i]);
@@ -1181,7 +1183,7 @@ function wizard(pid, finishing) {
       <p class="small muted" id="wMsg" style="margin:0"></p>
       <div class="acts"><button type="button" class="btn ghost" data-close>Sair</button><button type="button" class="btn" id="wSkip">Pular</button><button type="button" class="btn pri" id="wOk">Salvar e seguir</button></div>`, sh => {
       const ta = sh.querySelector('#wTxt'), msg = sh.querySelector('#wMsg');
-      sh.querySelector('#wMic').onclick = () => micInto(ta, sh.querySelector('#wMic'), () => sh.querySelector('#wOk').click());
+      sh.querySelector('#wMic').onclick = () => micInto(ta, sh.querySelector('#wMic'), () => sh.querySelector('#wOk').click(), {type: 'wiz', pid: p.id, finishing: !!finishing, k: f.k});
       sh.querySelector('#wSkip').onclick = () => { i++; step(); };
       sh.querySelector('#wOk').onclick = async ev => {
         const text = fixVocab(ta.value.trim()); if (!text) { i++; step(); return; }
@@ -1281,7 +1283,8 @@ function webSpeech() {
     r.lang = 'pt-BR'; r.interimResults = true; r.continuous = !IS_IOS; r.maxAlternatives = 1;
     let sent = 0;
     r.onstart = () => {
-      if (pendingStart) { pendingStart.res(); pendingStart = null; } if (st !== 'listening') set('listening'); arm();
+      // Só o primeiro início arma o tempo de silêncio; as reaberturas entre frases não podem adiá-lo.
+      if (pendingStart) { pendingStart.res(); pendingStart = null; } if (st !== 'listening') { set('listening'); arm(); }
       // No iPhone, às vezes o microfone abre mas não recebe som: reabre do zero.
       clearTimeout(nudge);
       if (!gotAny && nudges < 2) nudge = setTimeout(() => { if (want && !gotAny && rec === r) { nudges++; kill(r); rec = null; try { rec = begin(); rec.start(); } catch (e) { rec = null; finish(); } } }, 3500);
@@ -1350,9 +1353,32 @@ function webTts() {
   return {speak(text) { return new Promise(r => { const u = new SpeechSynthesisUtterance(text); u.lang = 'pt-BR'; u.onend = r; u.onerror = r; speechSynthesis.cancel(); speechSynthesis.speak(u); }); }};
 }
 let lastPartial = '', tick = null;
+/* No iPhone (Safari e app na Tela de Início), o reconhecimento de voz só funciona na primeira vez depois que a página abre.
+   Por isso, a partir da segunda vez, o app se reabre sozinho (sem perder nada) e o microfone volta a funcionar. */
+let usingWebSpeech = false, micUsed = false;
+const RESUME = 'minha-rta-resume';
+const needsReset = () => IS_IOS && usingWebSpeech && micUsed;
+function softReload(info) {
+  try { persist(); localStorage.setItem(LS, JSON.stringify(S)); sessionStorage.setItem(RESUME, JSON.stringify(Object.assign({hash: location.hash, at: Date.now()}, info || {}))); } catch (e) {}
+  location.reload();
+}
+function resumeAfterReload() {
+  let r = null; try { r = JSON.parse(sessionStorage.getItem(RESUME) || 'null'); sessionStorage.removeItem(RESUME); } catch (e) {}
+  if (!r || Date.now() - (r.at || 0) > 120000) return;
+  if (r.cmd) { cmdEl.value = r.cmd; autoGrow(); }
+  const fill = txt => { const ta = document.querySelector('#sheetHost textarea'); if (ta && txt) ta.value = txt; };
+  if (r.sheet) {
+    const sh = r.sheet;
+    if (sh.type === 'add' && S.days.some(d => d.id === sh.id)) { addSheet(sh.id); fill(sh.text); }
+    else if (sh.type === 'day' && proj(sh.pid)) { daySheet(sh.id && S.days.some(d => d.id === sh.id) ? sh.id : null, sh.pid); fill(sh.text); const di = $('#dDate'); if (di && sh.date) di.value = sh.date; }
+    else if (sh.type === 'wiz' && proj(sh.pid)) { wizard(sh.pid, sh.finishing, sh.k); fill(sh.text); }
+  }
+  if (r.msg) { toast(r.msg); const h = $('#micHint'); if (h && !r.sheet) h.textContent = r.msg; }
+}
 function startMic() {
   if (!dict) return;
   if (dict.active()) { dict.stop().catch(() => {}); return; }
+  if (needsReset()) { softReload({cmd: cmdEl.value, msg: 'Microfone pronto. Toque nele de novo para falar.'}); return; }
   micTarget = null;
   heard = cmdEl.value ? cmdEl.value + ' ' : ''; lastPartial = '';
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
@@ -1360,9 +1386,10 @@ function startMic() {
     if (err && err.code === 'not_granted') { $('#micBtn').hidden = true; $('#voiceBar').hidden = true; $('#micHint').textContent = 'Microfone não autorizado. Libere o microfone no navegador ou use o microfone do teclado.'; }
   });
 }
-function micInto(el, btn, onDone) {
+function micInto(el, btn, onDone, resume) {
   if (!dict) return;
   if (dict.active()) { dict.stop().catch(() => {}); return; }
+  if (needsReset() && resume) { softReload({sheet: Object.assign({}, resume, {text: el.value}), msg: 'Microfone pronto. Toque em Falar de novo.'}); return; }
   micTarget = {el, btn, onDone, base: el.value ? el.value.trim() + ' ' : ''};
   heard = ''; lastPartial = '';
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
@@ -1383,6 +1410,7 @@ function setupMic() {
   dict.onState(({state, reason}) => {
     const on = state !== 'idle';
     if (micTarget) {
+      if (state === 'listening') micUsed = true;
       micTarget.btn.classList.toggle('pri', on);
       if (!micTarget.label) micTarget.label = micTarget.btn.lastChild.textContent;
       micTarget.btn.lastChild.textContent = on ? ' Ouvindo… toque para parar' : micTarget.label;
@@ -1397,6 +1425,7 @@ function setupMic() {
     btn.classList.toggle('live', state === 'listening' || state === 'finishing');
     btn.setAttribute('aria-label', on ? 'Parar e enviar' : 'Falar');
     if (state === 'starting') { bar.hidden = false; vText.classList.remove('said'); vText.textContent = 'Abrindo o microfone…'; vTime.textContent = ''; }
+    if (state === 'listening') micUsed = true;
     if (state === 'listening') {
       bar.hidden = false;
       if (!vText.classList.contains('said')) vText.textContent = S.ask ? 'Pode responder' : 'Pode falar';
@@ -1449,7 +1478,7 @@ autoGrow();
 (async () => {
   const c = window.claude;
   if (!c || typeof c.use !== 'function') {
-    setSync('local'); dict = webSpeech(); tts = webTts(); setupMic(); setupKey();
+    setSync('local'); dict = webSpeech(); usingWebSpeech = !!dict; tts = webTts(); setupMic(); setupKey(); resumeAfterReload();
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
     return;
