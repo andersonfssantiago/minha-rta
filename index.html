@@ -1126,7 +1126,7 @@ function daySheet(did, pidNew) {
     <div class="field"><label for="dDate">Data</label><input type="date" id="dDate" value="${esc(d ? d.date : todayISO())}"></div>
     <div class="field"><label for="dTxt">Atividades (texto que vai para o RTA)</label><textarea id="dTxt" rows="9">${esc(d ? d.text : '')}</textarea></div>
     ${d && d.raw ? `<details><summary class="small muted">Ver o que foi ditado</summary><p class="small" style="white-space:pre-wrap">${esc(d.raw)}</p></details>` : ''}
-    <div class="btn-row"><button type="button" class="btn" id="dMic" ${dict ? '' : 'hidden'}>${micSvg} Ditar</button><button type="button" class="btn" id="dImp">Melhorar texto</button></div>
+    <div class="btn-row"><button type="button" class="btn" id="dMic" ${dict || kbMode ? '' : 'hidden'}>${micSvg} Ditar</button><button type="button" class="btn" id="dImp">Melhorar texto</button></div>
     <div class="acts">${d ? '<button type="button" class="btn danger" id="dDel">Excluir dia</button>' : ''}<button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="dOk">Salvar</button></div>`, sh => {
     const ta = sh.querySelector('#dTxt');
     sh.querySelector('#dMic').onclick = () => micInto(ta, sh.querySelector('#dMic'), null, {type: 'day', id: did || null, pid: p.id, date: sh.querySelector('#dDate').value});
@@ -1152,7 +1152,7 @@ function addSheet(did) {
   openSheet(`<h3>Adicionar informações</h3><div class="small muted">${esc(fmtDay(d.date))} · ${esc(pName(proj(d.projectId)))}</div>
     <p class="small" style="margin:0;white-space:pre-wrap;max-height:30vh;overflow:auto;border-left:3px solid var(--line);padding-left:10px">${esc(d.text)}</p>
     <div class="field"><label for="aTxt">O que acrescentar</label><textarea id="aTxt" rows="5" placeholder="Fale ou escreva o que faltou registrar neste dia"></textarea></div>
-    <div class="btn-row"><button type="button" class="btn" id="aMic" ${dict ? '' : 'hidden'}>${micSvg} Falar</button></div>
+    <div class="btn-row"><button type="button" class="btn" id="aMic" ${dict || kbMode ? '' : 'hidden'}>${micSvg} Falar</button></div>
     <p class="small muted" id="aMsg" style="margin:0">${sample ? 'O Claude junta ao texto do dia em linguagem formal.' : ''}</p>
     <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="aOk">Adicionar</button></div>`, sh => {
     const ta = sh.querySelector('#aTxt');
@@ -1179,7 +1179,7 @@ function wizard(pid, finishing, startK) {
       <div class="progress"><i style="width:${Math.round(i / queue.length * 100)}%"></i></div>
       <div class="small muted">Pergunta ${i + 1} de ${queue.length}</div>
       <div class="field"><label for="wTxt" style="font-size:15px;color:var(--ink)">${esc(f.q)}</label><textarea id="wTxt" rows="3" placeholder="${esc(f.ex ? 'Ex.: ' + f.ex : '')}"></textarea></div>
-      <div class="btn-row"><button type="button" class="btn" id="wMic" ${dict ? '' : 'hidden'}>${micSvg} Responder falando</button></div>
+      <div class="btn-row"><button type="button" class="btn" id="wMic" ${dict || kbMode ? '' : 'hidden'}>${micSvg} Responder falando</button></div>
       <p class="small muted" id="wMsg" style="margin:0"></p>
       <div class="acts"><button type="button" class="btn ghost" data-close>Sair</button><button type="button" class="btn" id="wSkip">Pular</button><button type="button" class="btn pri" id="wOk">Salvar e seguir</button></div>`, sh => {
       const ta = sh.querySelector('#wTxt'), msg = sh.querySelector('#wMsg');
@@ -1356,6 +1356,14 @@ let lastPartial = '', tick = null;
 /* No iPhone (Safari e app na Tela de Início), o reconhecimento de voz só funciona na primeira vez depois que a página abre.
    Por isso, a partir da segunda vez, o app se reabre sozinho (sem perder nada) e o microfone volta a funcionar. */
 let usingWebSpeech = false, micUsed = false;
+// No iPhone fora do Claude, o reconhecimento de voz da web falha a partir do segundo uso.
+// Lá o botão de microfone abre o teclado para o ditado do próprio iPhone, que funciona sempre.
+let kbMode = false;
+const KB_TIP = 'Toque no microfone do teclado (canto de baixo) e fale. Quando terminar, toque na seta para registrar.';
+function kbFocus(el, msg) {
+  try { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); } catch (e) {}
+  toast(msg || 'Agora toque no microfone do teclado e fale');
+}
 const RESUME = 'minha-rta-resume';
 const needsReset = () => IS_IOS && usingWebSpeech && micUsed;
 function softReload(info) {
@@ -1387,6 +1395,7 @@ function startMic() {
   });
 }
 function micInto(el, btn, onDone, resume) {
+  if (kbMode) { kbFocus(el); return; }
   if (!dict) return;
   if (dict.active()) { dict.stop().catch(() => {}); return; }
   if (needsReset() && resume) { softReload({sheet: Object.assign({}, resume, {text: el.value}), msg: 'Microfone pronto. Toque em Falar de novo.'}); return; }
@@ -1398,6 +1407,12 @@ function micInto(el, btn, onDone, resume) {
 function setupMic() {
   const btn = $('#micBtn'), bar = $('#voiceBar'), vText = $('#vText'), vTime = $('#vTime'), hint = $('#micHint');
   const baseHint = 'Toque no microfone e fale à vontade. Quando parar de falar, eu registro sozinho; ou toque de novo para enviar na hora.';
+  if (kbMode) {
+    btn.hidden = false; hint.innerHTML = '<b>Para falar:</b> toque no microfone acima e depois no <b>microfone do teclado</b> do iPhone (canto de baixo). Fale à vontade e toque na seta para registrar.';
+    btn.addEventListener('click', () => { kbFocus(cmdEl); $('#voiceBar').hidden = false; $('#vText').textContent = KB_TIP; $('#vText').style.whiteSpace = 'normal'; $('#vText').classList.remove('said'); $('#vTime').textContent = ''; });
+    cmdEl.addEventListener('blur', () => setTimeout(() => { $('#voiceBar').hidden = true; }, 200));
+    return;
+  }
   if (!dict) { btn.hidden = true; hint.innerHTML = '<b>Para falar:</b> toque na caixa de texto acima e use o <b>microfone do teclado</b> do celular (no iPhone, fica no canto de baixo do teclado). Quando terminar, toque na seta para registrar.'; return; }
   btn.hidden = false; hint.textContent = baseHint;
   const showText = () => {
@@ -1478,7 +1493,7 @@ autoGrow();
 (async () => {
   const c = window.claude;
   if (!c || typeof c.use !== 'function') {
-    setSync('local'); dict = webSpeech(); usingWebSpeech = !!dict; tts = webTts(); setupMic(); setupKey(); resumeAfterReload();
+    setSync('local'); kbMode = IS_IOS; dict = kbMode ? null : webSpeech(); usingWebSpeech = !!dict; tts = webTts(); setupMic(); setupKey(); resumeAfterReload();
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
     return;
